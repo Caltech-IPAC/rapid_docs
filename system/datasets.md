@@ -249,6 +249,7 @@ above and their manifest, which the bucket will not let anyone update.
 | WFI12 has a guide-window ghost the L2 DQ does not flag: a box of near-zero signal, about half its pixels JUMP_DET, at fixed columns 2647 to 2667 (2646 in part) in the guide window's rows moved up one row, wherever the window sits. In all 96 WFI12 cal files of programs 1043 (2026-09-20 to 10-03) and 1049 (2026-10-24), windows at x 968 to 3671 and y 196 to 3781, the box reads 0.02 of the background (at most 0.22) with 37% to 64% of its pixels JUMP_DET; the strips one pixel outside it are clean but column 2646 (half the files) and 2645 (2 files, mildly). No other SCA of program 1049's 288 files of 2026-10-24 shows one. The window is read out on every SCA, guiding or not: 1049's 76 files of SCAs without a guide star (`PGS<sca>00001`) show the same dark, JUMP_DET box at their reported, default window as its 212 guiding files at theirs, and 1043's 8 unguided WFI12 files carry the ghost at their window, so a WFI12 without a guide star is masked too | the overlay: `gw_ghost = [{sca = 12, columns = [2645, 2668], rows = [0, 2]}]`, the box padded one pixel each way, 432 pixels per WFI12 file set NaN ([intake](intake), Settings; {ref}`decisions <decision-gw-ghost>`) |
 | The file names its ePSF, `roman_wfi_epsf_0239` (CRDS `roman_0077`), on all four files: stpsf 2.0.0's pre-flight simulation, pedigree SIMULATION, no jitter | the psf stage reduces it by name, as for the SOC files; the ePSF per file is met |
 | `meta.photometry` is present | the zero point is the file's, ZPTMAG 25.801 |
+| The file names no pixel area map: `meta.ref_file.area` is `INCOMPLETE` on every file checked to 2026-11-20, though CRDS serves an on-orbit one per detector (WFI16's `roman_wfi_area_0085`, pedigree INFLIGHT, useafter 2026-10-13, spanning 0.982 to 1.015) | the overlay: `[pixel_area_map] lookup = true`, so intake asks CRDS for the map's name by detector and exposure start and records it as the `l2files` row's `pixel_area_map`; `store` names the maps' copies ([intake](intake.md#the-pixel-area-maps-name), {ref}`decisions <decision-pixel-area-map>`) |
 | The per-frame zero point moves with the calibration context: commissioning's files under an older CRDS context run up to 0.29 mag off the rest | the overlay: `[reference.awaicgen] use_nominal_zptmag = true` scales each reference input by its filter's on-orbit `[intake.nominal_zptmag]` value, commissioning 687c93b2's table (the median over the 18 SCAs of the files' own zero points, 7,283 of 8,453 commissioning files; F062 26.04, F087 25.73, F106 25.78, F129 25.77, F146 27.01, F158 25.80, F184 25.34, F213 25.29); `ZPTMAG` and `zptmag_rms` stay the file's ({ref}`decisions <decision-nominal-zptmag>`) |
 | At Gaia DR3's epoch 2016.0 the intake's Gaia offset reads (−0.08 to +0.16, −0.56 to −0.35) px, proper motion and not WCS | the overlay: `[intake] gaia_proper_motion = true` carries each star to the frame's mid-exposure; the offset reads dx −0.091 to −0.045, dy −0.060 to −0.038 px; no WCS key |
 | The program number is real, and one flight dataset holds every program | the overlay: `program_id = ""`, so each file's own `PROGRAM` (1049 here), which must be positive, is its `exposures` row's `program_id` ([intake](intake), Settings) |
@@ -301,6 +302,62 @@ depth falls between AB 24 and 24.5. The 21 brighter sources it missed
 all lie in the 22% of e4 that the reference does not cover. Of the
 2,000 packets, 77 are injected sources. The difference's core and ring
 (+0.0097, −0.0125) equal the uninjected run 178's (+0.0097, −0.0122).
+
+**The injected HLTDS set, `flight-1062-inj1`** (planned 2026-11-25, not yet
+written): program 1062, CAR-915's High Latitude Time Domain Survey
+demonstration over the Euclid Deep Field South, all six of its filters
+(R062, Z087, Y106, J129, H158, F184), two epochs of 307 s exposures (`IM_307_16`): 2026-09-29, 140 files per filter, the
+reference's, and 2026-10-11, 88, the differenced. The bound 61318.0
+(2026-10-05) falls between them, so each field's reference is built from
+the first epoch alone and never holds the frame it is differenced against.
+WFI05 and WFI15 have no second-epoch frame.
+
+The sources come from a catalog per filter
+({ref}`decision <decision-injection-catalog>`), drawn by
+`roman_comm/analysis/prog1062_HLTDS_inj/v2/make_catalog_v2.py` on rapid
+from the commissioning H158 reference catalogs of the 51 fields the
+program's differences touch, over the 0.37 deg² both epochs cover (each
+source at least 100 px inside a second-epoch frame, inside a first-epoch
+frame and where the reference catalogs hold sources), 450 sources per SCA
+area, about 10,600 per filter:
+
+| Kind | Share | Magnitudes |
+|---|---|---|
+| hosted (on a galaxy, AB 19 to 24, half-light radius over 2 px; offset drawn from the host's own exponential profile) | 40% | `mag_sci` AB 23 to 28 |
+| nuclear (on the host's centre) | 4.4% | `mag_sci` AB 23 to 28 |
+| blank (no catalogued source within 3 `A_IMAGE` or 5 px; none within 40 px of one brighter than AB 18.5) | 22% | `mag_sci` AB 23 to 28 |
+| star (a variable point source on blank sky, in both epochs) | 33% | base AB 20 to 25 in its fainter epoch, the change AB 23 to 28, brightening or fading at even odds |
+
+No star is brighter than AB 20.0 in either epoch, in any filter. On these
+frames a real star's core starts to saturate (its peak pixel leaves the
+library's peak fraction, or the ingest's NaN appears beside it) at about
+AB 19.5 in R062, 19.25 to 19.5 in Z087, 19.25 in Y106 and J129 and H158,
+and 18.5 in F184; a rendered source never saturates, so a brighter one would
+not look like the star it stands for. The 3 `A_IMAGE`
+exclusion is the visible extent of each catalogued source; the drawn
+catalog's earlier 2.5 Kron radii leave a few per cent of this field free
+and pile blank sources where its catalog thins. Every epoch-2 frame holds
+230 to 550 sources (mean about 390) in every filter, and every epoch-1 frame up to about
+350 stars. The sources are drawn from the oversampled library
+({ref}`decision <decision-injection-library-epsf>`).
+
+The catalog's own columns (`source_type`, `change_mag`, `change_sign`,
+`star_base_mag`, the host's `host_number`, `host_ref_jid`, `host_mag`,
+`host_r50_px`, `host_offset_arcsec`, `host_offset_over_r50`) reach the
+truth and `completeness.py`'s per-row table, so its completeness splits
+by kind. Once per filter, each with its own catalog (`cat1062_v2_<filter>.parquet`,
+independent draws, the `src_id` prefixed by the filter's number, 62 to 184),
+from flight's source root:
+
+    python scripts/inject_dataset.py --source-root s3://<inputs>/flight/ --filter H158 \
+        --scas 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18 --pointings all --bound-mjd 61318.0 \
+        --dest s3://<inputs>/flight-1062-inj1/ --dataset flight-1062-inj1 \
+        --truth DIR/truth-flight-1062-inj1-H158.parquet --catalog cat1062_v2_H158.parquet \
+        --epsf-library s3://<library>/FILTER/epsf_os3_FILTER_scaSCAID.fits
+
+and the run reads `flight-1062-inj1/l2/` under `flight.toml` with the same
+bound. The uninjected program, the same selection and bound, is its
+control.
 
 ## RimTimSim, 2026-06-22
 
