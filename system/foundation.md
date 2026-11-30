@@ -584,6 +584,7 @@ and `dev`'s per-object forced-photometry store.
 | `rapidpipe job wait --job N [N ...] [--timeout S]` | blocks until every named job is published or failed, reconciling with Batch each check; exits 0 when all published, 1 when one failed, 2 at the timeout |
 | `rapidpipe publish --run <id> [--settings FILE]` | the recovery sweep: produces the run's official packet sets that their own jobs did not send and the gate does not hold, and stamps each (Publication to Kafka, below) |
 | `rapidpipe loop --run --filters --scas --pointings [--passes] --job-definition [--job-queue]` | carries a selection one stage forward per pass until it drains ([loop](loop)) |
+| `rapidpipe reprocess --run --stem [--skip-intake] (--job-definition [--job-queue] \| --local \| --dry-run)` | processes one L2 file of the run's dataset again, intake, difference and packet in turn, or the last two with `--skip-intake`, each job expecting the binding open on its key when it is recorded ({ref}`ruling <decision-reprocess-verb>`) |
 
 A refusal exits 1 with the binding named. The exception is a refusal
 because the job's run is not live: the job is published and its rows
@@ -759,7 +760,17 @@ the manifest as it was and never checked
 its `SCA` card, else its `DETECTOR` card (`WFI08` is 8), the only one
 commissioning's `phavg` science PSFs carry; flight's science PSF is that
 library, imported one file at a time, until CRDS delivers flight ePSFs
-(Ben, 2026-11-14 06:58 UTC). A reference PSF set
+(Ben, 2026-11-14 06:58 UTC). A `psf` scope may also name
+the same filter and SCA's oversampled stamp (`"oversampled": "<path>"`,
+commissioning's `epsf_os3_<filter>_scaNN.fits`, with the precomputed set
+it comes from as `"psf_set"`); the stage checks its
+`FILTER` and SCA against the science PSF's and that its `OVERSAMP` card
+is above 1, and copies it under the same prefix as
+`<science PSF stem>_oversampled.fits`, where the PSF fits find it under
+`[psf] fit_model = "oversampled"`. It has no row of its own; the
+manifest records its URL, checksum, oversampling and `psf_set`
+({ref}`ruling <decision-flight-psf-fit-oversampled>`).
+A reference PSF set
 is imported whole in one job, which `scripts/import_psf_set.py` plans
 from the set's directory: each file's filter, and its SCA when the name
 has one, come from its name (`refimage_psf_fid<N>[_sca<NN>].fits`), a
