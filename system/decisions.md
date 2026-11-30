@@ -49,6 +49,12 @@ A ruling that closes one goes under Rulings and its line leaves.
 
 ## Rulings
 
+(decision-reprocess-verb)=
+**`rapidpipe reprocess` processes one L2 file again within its dataset, through intake, difference and packet, or difference and packet with `--skip-intake`**: before it, the only way to process a file again was a new dataset, since the loop plans an intake only for a file no intake job of the dataset has published, and a difference or packet only for a key with no official one. The verb takes the run and the file's stem, and the file must already have an official `l2files` row of the run's dataset read from that stem (exit 64 otherwise: the loop takes a new file in). It records and runs one job per stage in order, each started only once the one before it is published, on Batch with `--job-definition` or here with `--local`, and `--dry-run` prints the jobs without recording any. Each job expects the binding open on its key when it is recorded, so under the live run each one replaces its predecessor's binding as it publishes; under a run that is not live each is published unbound, reads its predecessor's output by job, and a change group binds the chain. The intake expects `l2files` only, so the exposure's row and id stay. A failed job, or a binding refused under the live run, stops the chain with exit 1 and nothing after it is recorded; a job of the run already pending on the file or its key refuses the verb (exit 1). Packets already sent are not recalled, and the later epochs' packets that carry the old detections stay as published; nothing is deleted, and `official undo` of each job's group takes the chain back. An imported L2 row has no stem and is not reprocessed by this verb. (Russ Laher, 2026-11-30)
+
+(decision-datasets-table)=
+**A dataset is a row of `datasets`, and `run create` refuses a name the table does not hold**: `datasets` holds each dataset's `name` (the dataset every scientific key carries) and a `description`, and `runs.dataset` references `datasets.name`. `rapidpipe dataset create --name --description` registers one and `rapidpipe dataset list` prints them; `run create` under a name the table does not hold exits 64, naming the registered datasets, and records nothing. Why: the dataset is the boundary within which objects are shared ({ref}`ruling <decision-objects-across-runs>`), and until now it came into being as free text at `run create`, so a misspelt `--dataset` silently founded an empty object catalog and a live binding of its own. The dataset holds no survey or overlay: a run records its own (`runs.survey`, and the overlay in `runs.layers`), since flight's runs span programs and surveys and every flight trial takes a name of its own under `flight.toml`. `schema.sql` registers `flight`; `database/2026-11-24-datasets.sql` brings SMDC to it, registering every dataset its runs name before it adds the foreign key. (Russ Laher, 2026-11-24)
+
 (decision-operators-promote)=
 **Any Operator promotes**: `release-hooks/promote <digest>`, the one step that moves `rapid-rebuild-production` ({ref}`ruling <decision-release-is-a-build>`), is run by any Operator from their own `rapid-power` session, on a build a scratch run has checked. Why: the `rapid-batch` stack's service role registers the job definition, so an administrator's session is not needed; the power-user role is allowed every call the hook makes by policy simulation, and the first promotion run that way is its proof. (Ben, 2026-11-20; rapid_systems `cloudformation/release-hooks/README.md`)
 
@@ -114,6 +120,9 @@ A ruling that closes one goes under Rulings and its line leaves.
 
 (decision-flight-crossconv-off)=
 **The flight overlay, `flight.toml`, sets `[difference.sfft] crossconv_flag` false** (a divergence from {ref}`the base block <decision-sfft-block-base>` for flight data only): the commissioning pipeline's `[SFFT]` value (its commit a7778505's settings), which is `dev`'s socsims setting (025e42b3, Russ Laher, 2026-05-29) carried onto commissioning, not a flight measurement. SFFT runs without `--crossconv --refpsf`, so its difference PSF is the science PSF and the published differencer does not use the reference PSF; the block's other keys stay the base's, `sfft_use_segmentation` included, since the base sets it explicitly. The base stays true, so no simulation changes; GBTDS and RimTimSim carry false on their own overlays already. Not measured on the rebuild. (Azalee, 2026-11-10)
+
+(decision-flight-psf-fit-oversampled)=
+**Flight's PSF fits use commissioning's oversampled ePSF stamp, not the phase-averaged science PSF**: `[psf] fit_model = "oversampled"` is flight's setting, and the base keeps `"native"`, so no simulation changes. `flight.toml` keeps the base's `"native"` until flight's science PSFs are imported again with their companions, since a job under `"oversampled"` without one is rejected; the switch is then that one value in the overlay. Under it SFFT's two PSF-fit catalogs, the fit at each xsource and the packet's forced photometry model each source with the precomputed set's `epsf_os3_<filter>_scaNN.fits` (`psf_set` `1043_20260928`, oversampling 3, the stamp the phase-averaged science PSF is made from), imported beside the science PSF as `<science PSF stem>_oversampled.fits`, through photutils' `ImagePSF` at that oversampling, so the fit follows the source's sub-pixel phase. The phase-averaged stamp is the oversampled one averaged over the phases of a field's stars, which a single source does not have: on program 1062's frames with 1043's 09-28 library, the phase-averaged fit reads 2% to 4.5% high on bright injected sources and the oversampled fit 0.99 to 1.01. The injections were drawn from the oversampled stamp, which favours it; the stars, out of the library's sample, are the independent measure: reduced chi-square 1.0 to 1.4 to S/N 100 against 1.5 to 3.7, and 2.4 to 3.2 at S/N 100 to 300 against 18 to 19 (H158, R062). Every other reader of the science PSF keeps the phase-averaged stamp: SFFT itself and the difference PSF it publishes, the reference PSF under `reference_psf = "science"`, and ZOGY where it runs; and SFFT's difference PSF is the science PSF only with cross-convolution off ({ref}`ruling <decision-flight-crossconv-off>`), so `"oversampled"` is refused with `crossconv_flag` true. A job under `"oversampled"` whose companion is missing is rejected (exit 65), never fitted with the phase-averaged stamp. The fit's chi-square and flags are real/bogus inputs and shift with the model; the classifier was trained on earlier simulations and is retrained after, not before. (Jacob, 2026-11-25)
 
 (decision-nominal-zptmag)=
 **Flight reference inputs are scaled by the on-orbit nominal zero point of their filter, not their own `ZPTMAG`**: `[reference.awaicgen] use_nominal_zptmag`, commissioning's flag (8a4a172d), is true in `flight.toml` and false in the base, so the simulations are unchanged. Under it each frame's scale factor uses its filter's value in the run's `[intake.nominal_zptmag]`, the one table intake also falls back to, and the flight overlay carries commissioning 687c93b2's on-orbit values (the median over 18 SCAs of the files' own zero points). The frame's header `ZPTMAG` still feeds `zptmag_rms`, and the reference records `ZPSOURCE` `nominal`. Commissioning ships the flag false, and IMSS's req26 runs it true; flight data takes it on because its per-frame calibration still moves with the CRDS context, and a run can turn it off with `--set` ([reference](reference)). (Azalee, 2026-11-05)
@@ -230,6 +239,36 @@ injects sources into the SOC files and writes them under a new dataset,
 which the pipeline takes in like any other. Injection inside a stage is
 kept for later, if injection becomes per run rather than per dataset.
 (Ben, 2026-10-22 PDT)
+
+(decision-injection-library-epsf)=
+**Injection may draw from commissioning's ePSF library**:
+`inject_dataset.py --epsf-library` renders each source from the library's
+oversampled stamp (`epsf_os3_<filter>_scaNN.fits`, oversampling 3) for the
+file's filter and SCA, in place of the ePSF reference the file names. On
+flight that reference is stpsf 2.0.0's pre-flight simulation, 30% to 45% too
+sharp against flight stars; the library is the one flight's science PSF
+comes from (program 1043, 2026-09-28), its oversampled stamps where the
+science PSF is the phase-averaged one. The function is `dev`'s, with
+`dev`'s optional library argument (`dev` PR 608). A missing library file is
+an error, never a fall back to CRDS, and the truth's `psf` column names the
+ePSF each source was drawn with. A run that fits the phase-averaged PSF to
+sources drawn from the oversampled one measures the fit's own PSF error, as
+it would on real stars. (Jacob, 2026-11-25)
+
+(decision-injection-catalog)=
+**An injected dataset may take its sources from a catalog, and inject the
+reference's epochs too**: `inject_dataset.py --catalog` reads a Parquet of
+sources (`src_id`, `ra`, `dec`, `mag_ref`, `mag_sci` and any columns of
+the caller's own) in place of the uniform draw. A file before the bound
+gets each source with a `mag_ref` and a file after it each source with a
+`mag_sci`, a null meaning none in that epoch: a variable star is a row with
+both, a transient a row with `mag_sci` alone and a source gone by the
+science epochs a row with `mag_ref` alone. Every injected file adds truth
+rows, the reference's epochs too, so `completeness.py`'s reference flux is
+the injected one and `mag_diff` is the change; the caller's columns are
+carried to the truth as they are, and one that names a truth column is
+refused. Without `--catalog` the script is unchanged: the drawn sources,
+after the bound only. (Jacob, 2026-11-25)
 
 (decision-producer-last)=
 **The container-side producer stays, last**: producing packets to Kafka
