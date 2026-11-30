@@ -581,6 +581,7 @@ and `dev`'s per-object forced-photometry store.
 | `rapidpipe job wait --job N [N ...] [--timeout S]` | blocks until every named job is published or failed, reconciling with Batch each check; exits 0 when all published, 1 when one failed, 2 at the timeout |
 | `rapidpipe publish --run <id> [--settings FILE]` | the recovery sweep: produces the run's official packet sets that their own jobs did not send and the gate does not hold, and stamps each (Publication to Kafka, below) |
 | `rapidpipe loop --run --filters --scas --pointings [--passes] --job-definition [--job-queue]` | carries a selection one stage forward per pass until it drains ([loop](loop)) |
+| `rapidpipe reprocess --run --stem [--skip-intake] (--job-definition [--job-queue] \| --local \| --dry-run)` | processes one L2 file of the run's dataset again, intake, difference and packet in turn, or the last two with `--skip-intake`, each job expecting the binding open on its key when it is recorded ({ref}`ruling <decision-reprocess-verb>`) |
 
 A refusal exits 1 with the binding named. The exception is a refusal
 because the job's run is not live: the job is published and its rows
