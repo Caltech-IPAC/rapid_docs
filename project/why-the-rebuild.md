@@ -1,7 +1,7 @@
 # Why the rebuild
 
 The rebuild is `dev`'s science on a new operating foundation, on the
-pipeline repository's `rebuild` branch, which becomes `main`. The
+pipeline repository's `main` branch. The
 reference and difference stages carry the algorithms in `dev`'s order:
 awaicgen and SExtractor build and catalog the reference; SFFT makes the
 published difference, with ZOGY's kept as a diagnostic. The shipped settings carry `dev`'s defaults, with
