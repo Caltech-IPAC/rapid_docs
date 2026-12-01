@@ -12,7 +12,7 @@ owns every byte from the raw file to the packet. The
 the [stage contract](stage-contract) page what a stage is.
 
 The stage is `rapidpipe/stages/intake.py` on the pipeline repository's
-`rebuild` branch. Its conversion, `rapidpipe/science/intake.py`, is
+`main` branch. Its conversion, `rapidpipe/science/intake.py`, is
 ported from `dev`'s `pipeline/ingestL2Files.py` with `dev`'s logic
 unchanged.
 

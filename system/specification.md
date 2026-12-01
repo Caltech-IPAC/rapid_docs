@@ -331,7 +331,7 @@ Part 1 is partly done: the schema, glue and build recipe live in
 connection helper and the logging were already ported; three small
 carry-overs landed as rapid PRs 563 to 565; the branch is deleted); the
 issue triage against this specification remains open. Parts 2 through 8 are prototypes
-on the `rebuild` branch, documented here:
+on the `main` branch, documented here:
 
 | Part | Scope | Pages |
 |---|---|---|

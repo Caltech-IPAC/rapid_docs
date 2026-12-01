@@ -35,10 +35,10 @@ source root and reference bound, that run made live for its survey and
 dataset, the dataset's catalog copies (Gaia, NED, NED-LVS) and the solar-system
 predictions' root (`ss`) imported under it, and a job
 definition revision whose image runs the run's revision. The commands
-below run from the top of a checkout of `rebuild`, in the rapid conda
+below run from the top of a checkout of `main`, in the rapid conda
 environment, against the team's database. The environment is the
 commented block of the
-[repository README](https://github.com/Caltech-IPAC/rapid/blob/rebuild/README.md)'s
+[repository README](https://github.com/Caltech-IPAC/rapid/blob/main/README.md)'s
 Getting started section,
 with `RAPIDPIPE_OUTPUTS_ROOT` an `s3://` prefix the Batch job role
 writes. The example is HLWAS F146, pointing `001_0001`, SCA 8, with

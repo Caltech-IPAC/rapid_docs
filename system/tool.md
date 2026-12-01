@@ -4,7 +4,7 @@
 
 `rapidpipe` is the team's single command-line tool, shipped in the
 pipeline repository and the image's entrypoint. This page lists the
-commands it has on the `rebuild` branch, as `rapidpipe --help` and each
+commands it has on the `main` branch, as `rapidpipe --help` and each
 command's `--help` print them; the [foundation](foundation) page's "The
 verbs" section says what each does to runs, jobs and bindings, and the
 [loop](loop) page covers `loop`. A command not on this page does not
