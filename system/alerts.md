@@ -16,7 +16,8 @@ Each alert is one Avro record of the schema `rapid.v00_08`, version
 pipeline repository, nine records in all, and they are written from one
 source, `rapidpipe/science/alerts/param_registry.py`. The tables below
 are generated from that registry at commit `ce36bb4a`, where
-`gen_schema --check` finds the files and the registry identical. Each
+`gen_schema --check` finds the files and the registry identical; the two
+`diaSourceId` rows are from rapid pull request 665. Each
 field's meaning is the schema's own `doc` string, with its unit in
 square brackets.
 
@@ -38,8 +39,26 @@ follow the alert record, in the order the registry declares them.
 Where the code says more than the doc string, or says something else:
 
 - `diaSourceId`, in the alert and in each `diaSource`, is the source's
-  `xsid`: the pipeline numbers the sources of each source set from 1, so
-  the id is unique only together with the set that holds it.
+  set and its id within the set packed into one positive 64-bit `long`
+  ({ref}`ruling <decision-packed-dia-source-id>`): the pipeline numbers
+  the sources of each set from 1 (`xsid`), so `xsid` alone repeats
+  between sets, and the set's job id goes in the bits above it:
+
+  ```
+  diaSourceId = job * 2**24 + xsid      # job << 24 | xsid
+  job         = diaSourceId >> 24
+  xsid        = diaSourceId & (2**24 - 1)   # & 0xFFFFFF
+  ```
+
+  The low 24 bits hold `xsid` (up to 16,777,215, 2,094 times the
+  largest set on the deployed database on 2026-12-01, 8,012 sources)
+  and the 39 above them the job (up to about 5.5 × 10^11, 3.4 million
+  times its largest job id then, 161,137); the sign bit stays clear. The
+  same source has the same id in every packet that carries it, as
+  trigger or as previous detection, and two detections in one packet's
+  `prvDiaSources` never share one. The pipeline refuses a job or `xsid`
+  past its width rather than wrap it. The packet index's `sid` column
+  stays the bare `xsid`, beside its `source_job`.
   `diaObjectId` is the object's `xaid`, which the database keys together
   with the object's dataset, field and founding job.
 - `pid` is the identifier of the difference image the source was found
@@ -79,7 +98,7 @@ Top-level alert record.
 |---|---|---|---|
 | `schemaVersion` | string, nullable | yes | Version of the alert schema used to serialize this packet |
 | `pipelineVersion` | string, nullable | no, always null | Version of the RAPID pipeline that produced this alert (stub) |
-| `diaSourceId` | long | yes | Identifier for the triggering diaSource |
+| `diaSourceId` | long | yes | Identifier for the triggering diaSource: the source set's job and the source's id within the set packed as job * 2^24 + xsid; decode with job = id >> 24, xsid = id & (2^24 - 1) |
 | `diaSource` | diaSource | yes | Triggering source detection |
 | `prvDiaSources` | array of diaSource, nullable | yes | Previous detections of the same object |
 | `diaObject` | diaObject, nullable | yes | Summary object record |
@@ -102,7 +121,7 @@ Individual source detection on a difference image.
 
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
-| `diaSourceId` | long | yes | Unique identifier for this source detection |
+| `diaSourceId` | long | yes | Unique identifier for this source detection: the source set's job and the source's id within the set packed as job * 2^24 + xsid; decode with job = id >> 24, xsid = id & (2^24 - 1) |
 | `expId` | long | yes | RAPID-assigned exposure identifier (pipeline database serial, not a Roman SOC identifier; see observation_id) |
 | `detector` | int | yes | Detector (SCA) number |
 | `diaObjectId` | long | yes | Associated diaObject identifier |
