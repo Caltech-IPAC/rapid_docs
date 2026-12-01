@@ -32,7 +32,8 @@ nothing to submit, the selection is drained and the loop exits.
 
 Before the loop runs, a night needs four things: a run that names its
 source root and reference bound, that run made live for its survey and
-dataset, the dataset's Gaia catalog imported under it, and a job
+dataset, the dataset's catalog copies (Gaia, NED, NED-LVS) and the solar-system
+predictions' root (`ss`) imported under it, and a job
 definition revision whose image runs the run's revision. The commands
 below run from the top of a checkout of `rebuild`, in the rapid conda
 environment, against the team's database. The environment is the
@@ -41,8 +42,11 @@ commented block of the
 Getting started section,
 with `RAPIDPIPE_OUTPUTS_ROOT` an `s3://` prefix the Batch job role
 writes. The example is HLWAS F146, pointing `001_0001`, SCA 8, with
-passes 1 to 3 for the reference and pass 4's epoch differenced. Each
-night uses a dataset name of its own.
+passes 1 to 3 for the reference and pass 4's epoch differenced. It is
+a test, so it takes a dataset name of its own, as every trial and test
+does. Flight is the one dataset `flight`: a night of flight processing
+is its live run admitting new files, and a new run starts only when
+the settings or the image change ([datasets](datasets)).
 
 1. **The environment and the names.**
 
@@ -53,6 +57,8 @@ night uses a dataset name of its own.
    SOURCE_ROOT=s3://stpubdata/roman/nexus/soc_simulations/r00342/l2/
    BOUND=61591.4056                                  # the F146 bound, between its third and fourth passes
    GAIA_PREFIX=s3://roman-rapid-catalogs/gaia/DR3/          # the team's Gaia mirror (datasets page)
+   NED_PREFIX=s3://roman-rapid-catalogs/ned/36.1_20260527_v2/  # the team's NED copy; NED-LVS is its lvs/
+   SS_PREFIX=s3://roman-rapid-catalogs/ss/                   # the solar-system predictions' root, every day under it
    REV=<the 40-character sha of the image the job definition runs>
    JOBDEF=rapid-rebuild:<n>                          # the revision the deploy hook printed for that image
    ```
@@ -90,18 +96,30 @@ night uses a dataset name of its own.
    its binding as well: `{"close": <the old run's "live" from run show>,
    "open": {...}}`. `official undo <group>` reverses a group.
 
-4. **Register Gaia.** The packet stage names exactly one official Gaia
-   catalog of the dataset, so the import runs once per dataset, on this
-   host; it names the mirror's prefix and copies nothing:
+4. **Register the catalogs.** The packet stage names one official
+   catalog of the dataset per switched-on match, `[packet] gaia_match`,
+   `ned_match`, `lvs_match` and `ss_match`, all four on as shipped, so one
+   import registers the four, once per dataset, on this host; it names
+   each one's prefix and copies nothing (NED-LVS is under the NED
+   prefix, and `ss` is registered once as version `rolling`, its days
+   found by date when a packet is made):
 
    ```sh
    rp job local --run $RUN --stage import \
-     --scope '{"gaia": {"name": "gaia", "version": "DR3", "prefix": "'$GAIA_PREFIX'"}}' \
-     --expects '[{"product": "catalogs", "key": {"dataset": "'$D'", "name": "gaia", "version": "DR3"}, "binding": null}]'
+     --scope '{"gaia": {"version": "DR3", "prefix": "'$GAIA_PREFIX'"}, "ned": {"version": "36.1_20260527_v2", "prefix": "'$NED_PREFIX'"}, "lvs": {"version": "20260424", "prefix": "'$NED_PREFIX'"}, "ss": {"version": "rolling", "prefix": "'$SS_PREFIX'"}}' \
+     --expects '[{"product": "catalogs", "key": {"dataset": "'$D'", "name": "gaia", "version": "DR3"}, "binding": null}, {"product": "catalogs", "key": {"dataset": "'$D'", "name": "ned", "version": "36.1_20260527_v2"}, "binding": null}, {"product": "catalogs", "key": {"dataset": "'$D'", "name": "lvs", "version": "20260424"}, "binding": null}, {"product": "catalogs", "key": {"dataset": "'$D'", "name": "ss", "version": "rolling"}, "binding": null}]'
    ```
 
    It prints the job's result: `"published": true`, `"live": true`,
-   `"refusal": null`.
+   `"refusal": null`. Without a copy whose match is on, the loop exits 64
+   when the first packet job is due, printing `rapidpipe loop: the run
+   has no official catalogs binding named ss for the packet stage, and
+   [packet] ss_match is on` (naming each missing one). A packet job reads
+   the newest `ss` day at or before its exposure, and for an exposure
+   older than the root's oldest day it reads that oldest day and moves
+   it back, so no day is ingested for the past; the set's manifest
+   records the day read and `gap_days`, the days from the day's noon to
+   the observation (rapid PR 627).
 
 5. **The loop**, under a timeout (which runs the module, since it cannot run the `rp` function), from this host:
 
@@ -121,11 +139,12 @@ night uses a dataset name of its own.
    scripts/check_run.sh --run $RUN
    ```
 
-   The script prints one line, `Check run N: CLEAN validate 6/6 reader
-   1/1 consumer M/M ...`, and exits 0. Any failure prints `FAIL`
+   The script prints one line, `Check run N: CLEAN validate 6/6 <s> s
+   reader 1/1 <s> s consumer M/M <s> s` (each check followed by its
+   seconds), and exits 0. Any failure prints `FAIL`
    and exits non-zero.
-7. **Close the night.** A dataset is live only while its night is in
-   flight (Ben, 2026-10-30): once the run is checked, close its live
+7. **Close the test.** A test's dataset is live only while it runs
+   (Ben, 2026-10-30): once the run is checked, close its live
    binding, the `live` id `run show` prints, so a loop started on it by
    mistake submits nothing and the live list names what is running.
    ```sh
@@ -135,15 +154,17 @@ night uses a dataset name of its own.
    ```
    `official undo <group>` reopens it. The bindings of the 113 finished
    nights of 2026-10-21 to 10-27 were closed in one group (30820) on
-   2026-10-30, leaving runs 158 and 159 live.
+   2026-10-30, leaving runs 158 and 159 live. `flight`'s live run is not
+   closed at a night's end: it stays live, admitting new files, until a
+   new run of `flight` takes its place (Ben, 2026-11-14 07:17 UTC).
 
 **What the exit codes mean**, as on `rebuild` at `efc03fc6`:
 
 | Code | `loop` | `job local` |
 |---|---|---|
 | 0 | the selection drained with no failed or refused job (or one `--once` pass saw none) | the job published; under a run that is not live, the refusal is on stderr and on its row |
-| 1 | it drained around failed jobs, or jobs published with their binding refused. Each is named on stderr and in the last pass's `failed`, and the rest of the selection drained around them. Read the row's `refusal` (`rp job show <id>`), fix the cause, rerun with `rp job submit --job <id> --job-definition $JOBDEF`, then start the loop again | the job published but its binding was refused under a live run |
-| 64 | a usage error: the run does not exist, the selection cannot be parsed, its first pass found no file of the selection under the source root, or the dataset has no single official Gaia catalog when a packet job is due | the run or an input does not exist, or the arguments are wrong |
+| 1 | the run is stopped (`run stop`; who stopped it and why on stderr, nothing listed or submitted), or it drained around failed jobs, or jobs published with their binding refused. Each is named on stderr and in the last pass's `failed`, and the rest of the selection drained around them. Read the row's `refusal` (`rp job show <id>`), fix the cause, rerun with `rp job submit --job <id> --job-definition $JOBDEF`, then start the loop again | the job published but its binding was refused under a live run |
+| 64 | a usage error: the run does not exist, the selection cannot be parsed, its first pass found no file of the selection under the source root (named in the message: the term that admits no file, or the terms together with their counts, or the root and its reader), or the dataset lacks an official catalog for each switched-on match (Gaia, NED, NED-LVS, `ss`) when a packet job is due | the run or an input does not exist, or the arguments are wrong |
 | 65 | not returned | the stage rejected a declared input (difference, reference or import), `CommandExit: <reason>` on the row |
 | 70 | an unexpected error, traceback on stderr | the stage failed: an exception (a stage's own `KeyError` among them, with its traceback), or a tool's nonzero exit (`ToolFailed`, with the tool's name, code and last 20 lines on the row) |
 | 75 | a transient failure: the database was unavailable, or an AWS call was throttled or timed out. Start the loop again | the same; Batch repeats such a job on its own |
@@ -151,33 +172,69 @@ night uses a dataset name of its own.
 ## The selection
 
 ```
-rapidpipe loop --run <id> --filters F146 --scas 8 --pointings all \
-    [--passes 1,2,3] [--expids LO-HI,...] --job-definition <name:revision> [--job-queue <queue>] \
-    [--max-intake 100] [--interval 120] [--once]
+rapidpipe loop --run <id> [--filters F146,...] [--scas 8,...] [--pointings VVV_EEEE,...] \
+    [--passes 1,2,3] [--exposures PREFIX,...] [--programs 1049,...] [--stems STEM,...] \
+    [--mjd LO-HI | --dates YYYY-MM-DD..YYYY-MM-DD] \
+    --job-definition <name:revision> [--job-queue <queue>] [--max-intake 100] [--interval 120] [--once]
+rapidpipe loop --run <id> [selection] --local [--stage NAME]
+rapidpipe loop --run <id> [selection] --dry-run [--stage NAME]
 ```
 
-The selection is three arguments and an optional fourth: filters, SCAs,
+The selection is its terms, every one `all` when left out (2026-11-17;
+until then filters, SCAs and pointings were required): filters, SCAs,
 pointings, either `all` or a list of `VVV_EEEE`, a visit and an
 exposure, and the survey's passes, applied to the listed files and the
-L2 rows alike. A GBTDS pointing is the visit modulo six, so it does not
+L2 rows alike: a row is read by the stem its intake job took the file
+from (`jobs.scope ->> 'file'`), never by its `expid`, which is a serial
+that carries no meaning ([exposure id](exposure-id)); an imported row
+has no stem and is selected only when no pass, pointing, exposure or
+stem term is set. A GBTDS pointing is the visit modulo six, so it does not
 bound that survey's epochs; a sample there is a source root of chosen
 files ([datasets](datasets)). Under an OpenUniverse run
 (`[intake] reader = "openuniverse"`) a pointing is the observing
-sequence's row, which is the intake's `expid`; the loop lists each
+sequence's row; the loop lists each
 selected filter's prefix in the simulation's legacy spelling
 (`--filters F158` lists `H158/`), and `--passes` is refused. Under a
 RimTimSim run (`[intake] reader = "rimtimsim"`) the loop lists the
 source root's flat prefix of `_lite.fits.gz` files, a pointing is the
-file's exposure number, the intake's `expid`, and there are no passes.
+file's exposure number, and there are no passes.
 Under a socsims lite run (`[intake] reader = "socsims-lite"`, `dev`'s
 converted socsims files) the loop lists the SOC observations' flat
 `_cal_lite.fits.gz` files and selects them as SOC stems.
-`--expids` bounds any selection by inclusive ranges of the intake's
-`expid`, comma separated, with the other terms; a SOC `expid` packs
-pass, observation, visit and exposure in that order, so one range is a
-contiguous stretch of a pass's observations (Russ Laher's 10/20/2026
-subset with its reference frames is `--passes 2,5 --expids
-2000000-2999999,5036101-5036401`).
+`--exposures` bounds any selection by the exposure's name, the stem
+with its detector and file-kind suffix removed: comma-separated
+prefixes, a file or row admitted when its name starts with any of
+them, with the other terms. A SOC name runs program, plan, pass,
+segment, observation, visit and exposure in that order, so a prefix is
+a stretch of that hierarchy (Russ Laher's 10/20/2026 subset with its
+reference frames, pass 2 whole and pass 5 observation 3 visits 61 to
+64 of r00340, is `--passes 2,5 --exposures r0034001002,r0034001005001003061,r0034001005001003062,r0034001005001003063,r0034001005001003064`).
+`--programs` selects programs within the dataset, comma-separated
+program numbers (`1049,1018`, or `-2`), all by default. A listed stem's
+program is the one intake will write for it: the run's `[intake]
+program_id` when its dataset sets one, else the SOC stem's own five
+digits, and a stem with neither is not admitted. An official L2 row's
+program is its official `exposures` row's `program_id`, and a row whose
+exposure has no official row yet is not selected until it has one. So
+references are built only from the selected programs' frames, and only
+their images are differenced and packeted; an official reference of the
+field, built from frames of any program, is reused, and a difference
+job matches its sources against the dataset's objects of every run,
+whatever program founded them. Per-program work on flight is a
+selection within the one dataset, never a dataset of its own.
+`--stems` names files by stem (the L2 file name without `_cal.asdf`),
+comma-separated or `@FILE`, one per line: the listing is cut to them,
+and an official L2 row is selected when the stem its intake took in
+gives a named stem's exposure name, SCA and filter, so the same term
+selects a file to ingest and the row it became; an imported row has no
+intake stem and is never selected by `--stems`. `--mjd LO-HI` bounds the official L2 rows by `mjdobs`, inclusive,
+and `--dates LO..HI` is the same window given as UTC dates, inclusive of
+both days. Neither bounds the files to ingest: a stem carries no date
+([datasets](datasets)), so under a date selection every new file of the
+other terms is taken in, and the window applies from the reference on.
+A source root is the unit of what arrives, chosen by
+`scripts/stream_l2_files.py`, which queries MAST by date; the window is
+the unit of what is processed.
 A selection admits only its own reader's stems. A pointing is
 the same (visit, exposure) pair in every pass of a filter; the
 observation number is not part of it, since it can change between
@@ -188,11 +245,51 @@ and the same run can be drained one pointing, one SCA or one footprint
 at a time.
 
 The loop is for the live run of a survey and dataset. The run's
-settings name its source root, and the run holds exactly one open Gaia
-catalog binding, which every packet job names. The job definition is an
+settings name its source root, and the run holds exactly one open
+catalog binding per switched-on catalog copy (Gaia, NED, NED-LVS),
+which every packet job names. The job definition is an
 argument because the run records a code revision, not a job
 definition. The loop changes no stage code, so it may run from a newer
 checkout than the run's revision while the jobs run the run's image.
+
+## Running it here
+
+Three switches run the same pass without Batch (2026-11-17; they
+replace the hand-written `job local` chain the README's quickstart
+carried, one job record typed per stage).
+
+- `--dry-run` plans one pass and prints it: the submissions the pass
+  would make, each with its stage, scope, inputs and expectations as
+  `job submit` would take them, and the pass's counts, including what is
+  held and why. It records nothing, submits nothing and asks Batch
+  nothing; it reads the source root and one snapshot. It assigns no
+  exposure id: an exposure the dataset has none for is planned with
+  `expid` null and named under `unassigned`, and the real pass gives it
+  one ([exposure id](exposure-id)). Intakes are planned once the
+  dataset's PSF is official, so a fresh run's dry run shows one `psf`
+  submission and the count of files not yet taken in as `new`, and
+  names nothing under `unassigned` until the pass after the PSF. It implies
+  `--once` and exits 0, or 64 when the pass admits nothing, as a first
+  pass does.
+- `--local` runs each planned submission here, in the pass's stage
+  order, one at a time, through `job local`'s path: the job is recorded,
+  its stage runs in this process under `RAPIDPIPE_OUTPUTS_ROOT`, and it
+  is published. No job definition is given and no Batch client is made;
+  the pass neither reconciles nor reruns. A packet job sends its own set
+  to the run's `[kafka]` endpoint as its last act, as under `job local`;
+  the pass's publish sweep is skipped. Nothing is ever pending between
+  local passes, so the next pass starts at once and `--interval` has no
+  effect: passes repeat until one drains, or until a job fails, which
+  holds its key as on Batch and ends the loop with exit 1 once the rest
+  has drained. `--max-intake` applies.
+- `--stage NAME` keeps only that stage's submissions of the pass, for
+  looking at or running one stage at a time. A pass cut to one stage
+  can never drain, so it implies `--once`.
+
+`--local` and `--dry-run` need no `--job-definition`; with either,
+`--job-queue` is refused. A run on a throwaway database with
+`RAPIDPIPE_OUTPUTS_ROOT` a `file://` root, `--local` over a selection of
+a few stems, is the quickstart.
 
 ## One pass
 
@@ -211,15 +308,19 @@ full. Over the HLWAS simulation that is 23,398 keys instead of 272,160.
 Its order:
 
 1. **psf**: the pass's new files are grouped by filter and SCA, and a
-   pair without both an official science and an official reference PSF
-   gets one [psf](psf) job, named by the pair's first new file, unless a
-   psf job of the run already serves it. That SCA's files are held from
-   intake until both rows are official; they still count as new, so the
+   pair without an official science PSF gets one [psf](psf) job, named
+   by the pair's first new file, unless a psf job of the run already
+   serves it. That SCA's files are held from intake until the row is
+   official; they still count as new, so the
    pass is not drained while they wait. A selection needs no PSF
    imported: its first pass derives what is missing.
 2. **intake**: one job per listed file the selection admits that no
    published intake of the dataset and no intake job of this run has
-   taken, at most `--max-intake` per pass. Each names its filter's and
+   taken, at most `--max-intake` per pass. Before it plans, the pass
+   resolves the exposure id of every such file's name in `exposure_ids`
+   (inserting the names it has not seen, in one committed operation)
+   and puts it in the intake's scope, so the 18 SCAs of an exposure
+   carry one id ([exposure id](exposure-id)). Each names its filter's and
    SCA's science PSF. The first intake of an exposure expects the
    shared `exposures` key; the others leave it out.
 3. **reference**: one job per field and filter that a selected L2 row
@@ -231,6 +332,32 @@ Its order:
    `[reference.selection] min_frames` of them, as `dev` selects them
    ({ref}`ruling <decision-reference-by-field>`). The job's scope records
    the first SCA among the rows it serves.
+   With `[reference.selection] selection_type = "coverage"` the frames
+   are chosen by how much of the reference they cover instead
+   ({ref}`ruling <decision-reference-coverage>`). The candidates are the
+   selected official rows of the filter whose `overlapfields` meet any
+   tile under the reference's 9100 px footprint, so a frame that covers
+   only the reference's margin counts too. The pass walks them in
+   `mjdobs` order, then by distance from the reference's centre, then by
+   L2 key, skips a frame whose footprint misses the reference, and stops
+   once `max_coverage_fraction` of the reference's pixels reach
+   `max_coverage_depth` or at `max_frames`. The job names exactly the
+   frames chosen, and `min_frames` is not used. A field whose estimated
+   fraction of pixels at `min_coverage_depth` falls below
+   `min_coverage_fraction` less `coverage_estimate_tolerance` gets no job
+   and is held ([The reference bound](#the-reference-bound)).
+   With `[reference.psfcat] enabled` the job also names the PSF rows its
+   catalog needs at its filter and scope SCA, as `[difference]
+   reference_psf` says: the science row under `"measured"` and
+   `"science"`, the run's set's row under `"precomputed"` and under
+   `"measured"` with a set named. A missing set row stops the pass and
+   names it, as for a difference. A missing science row gets one psf job
+   for the pair, named by one of the reference's files unless a psf job of
+   the run already serves it, and the reference waits under `held` until
+   the row is official. Under `"measured"` the job also expects the 18
+   `psfs` keys of its own set, `refimage-<field>-<filter>`, each naming
+   the binding it replaces, so its measured PSF binds with it
+   ({ref}`ruling <decision-reference-psf-stored>`).
    With a reference bound set, the rules change as described under
    [The reference bound](#the-reference-bound).
 4. **difference**: one job per official L2 row whose field has an
@@ -239,10 +366,16 @@ Its order:
    at or after it.
    The difference job associates its own sources with the field's
    objects as they stand ([difference](difference), Association).
+   Under `[difference] reference_psf = "precomputed"`, and under
+   `"measured"` with a `reference_psf_set` named (its fallback), the job
+   also names the official reference PSF of the run's set for its filter
+   and SCA; with none official the pass stops and names the missing row,
+   as for a missing science PSF
+   ({ref}`ruling <decision-reference-psf-precomputed>`).
 5. **packet**: one job per official source set of the selection with
    no official packet set and no packet job of the run pending or
-   failed, in any order. It names the reference, the run's Gaia
-   catalog, the science PSF and the source set; the objects, their
+   failed, in any order. It names the reference, the run's
+   catalog copies, the science PSF and the source set; the objects, their
    members, the forced window's images and the official packet sets'
    forced rows it reads as they stand when it runs, and records.
 6. **Kafka**: the recovery sweep. A packet job sends its own set as its
@@ -281,7 +414,15 @@ the host or `job submit --job <id>` on Batch, and the loop then carries
 on from it. `job submit --job` marks a failed row `launched` as it
 records the new Batch id, so a loop restarted at once counts it
 pending. A failed job holds only the work that depends on it: the loop
-keeps passing until the rest of the selection drains around it. A
+keeps passing until the rest of the selection drains around it. A job
+published with its binding refused counts as failed the same way. A
+reference graded status 0 is one: its rows are published, its binding
+refused with its fatal bits as the reason, so it is listed under
+`failed`, holds its field and filter for the run, gets no difference,
+and makes the verb exit 1 once the rest drains
+({ref}`ruling <decision-reference-status-0>`). A new run plans it again
+from the frames it has then; whether it should is open
+({ref}`decision-open-questions`). A
 job whose Batch request itself raises (throttled, a queue that does not
 exist) is marked `failed` with that error in its `refusal`, never left
 `launched` with nothing on Batch, and the error ends the verb (75 when
@@ -306,7 +447,7 @@ pending and submitted nothing. The verb then exits 0. It exits 0 after
 one pass with `--once`, 1 once the selection has drained around a
 failed or refused job (or after a `--once` pass that saw one), naming each failed
 job's stage and scope in the last pass's `failed` and on stderr, and
-64 when the run's dataset has no single Gaia catalog or when its first
+64 when the run's dataset lacks each switched-on catalog copy (Gaia, NED, NED-LVS) or when its first
 pass admits no file: a selection that matches nothing under the source
 root (a mistyped root, filter or pass) is named on stderr with the
 root, filters, SCAs, pointings and passes, not read as a drain. A later
@@ -342,6 +483,20 @@ official rows before the bound that overlap it, none at all included, gets no
 reference. The pass reports it under `held`, with the field and the
 reason, on every pass. A held field does not keep the loop from
 draining, and the verb exits 0: the gap is recorded, with no timeout.
+
+Under coverage selection a field is also held for coverage, with or
+without a bound: when the frames the pass would choose give an
+estimated coverage below the minimum less the tolerance, the pass
+reports the field under `held` with `estimated coverage X < Z` and
+plans no job ({ref}`ruling <decision-coverage-held>`). The estimate is
+made again on every pass, so the field is planned once enough frames
+arrive; with a bound its frames are fixed once the intake drains, so it
+stays held for that run and a new run estimates it again. A reference
+job that coadds its frames and measures its coverage map below
+`min_coverage_fraction` fails with exit 65, the measured fraction its
+reason ([reference](reference), What it runs), as any failed job: the
+pass reports it under `failed`, its field's key counts as taken until a
+person reruns it, and the loop exits 1 for it.
 
 ## No chain (2026-10-24)
 
@@ -413,7 +568,9 @@ dataset and one loop each, all six at once:
   as soon as chain work ends or by running `associate` and `packet` in
   one Batch job. At GBTDS depth this is the loop's latency.
 - An unbounded run's field with fewer than `min_frames` rows still
-  waits without a `held` report; only a bounded run reports it.
+  waits without a `held` report under `"nframes"`; only a bounded run
+  reports it. Under `"coverage"` a field short of coverage is reported
+  either way.
 - Where the bound goes in general. On the HLWAS simulation each
   filter's bound is the midpoint of its own third and fourth passes at
   the first pointing, a run setting per filter; a survey without passes

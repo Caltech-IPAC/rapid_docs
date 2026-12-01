@@ -3,11 +3,12 @@
 **Status: current**
 
 `difference` subtracts one epoch's L2 image from the reference its job
-names, with ZOGY and with SFFT, catalogs both, and declares one
-differencer's image and source set for the publisher: the one
-`[difference] diff_flavor` names, shipped as `sfft`
-({ref}`ruling <decision-sfft-default>`). The other
-differencer's PSF-fit catalogs stay under the prefix as diagnostics, and
+names, with ZOGY (unless `[difference.zogy] run_zogy` is false) and with
+SFFT, catalogs both, and declares SFFT's positive difference image and
+source set for the publisher: SFFT's is the only difference image
+registered ({ref}`ruling <decision-sfft-only-registered>`; `[difference] diff_flavor`, which let a run publish
+ZOGY's, is retired). ZOGY's PSF-fit catalogs stay under the prefix as
+diagnostics, and
 the naive subtraction runs as `dev` runs it but makes no PSF-fit catalog
 ({ref}`decision <decision-naive-no-psfcat>`). The stage ports the science of `dev`'s
 `pipeline/awsBatchSubmitJobs_runSingleSciencePipeline.py`, refreshed to
@@ -20,21 +21,25 @@ page states the records it works within, and the
 ## Scope and inputs
 
 The scope is `{"expid", "sca", "fid"}`, the epoch's key without the
-dataset, which is the run's. The job names exactly three `input` rows,
-read in one short transaction and fetched through `prefix.get`:
+dataset, which is the run's. The job names three `input` rows, or four
+when it may read a reference PSF set, read in one short transaction and
+fetched through `prefix.get`:
 
 | Product | Which |
 |---|---|
 | `l2files` | the epoch's own row |
 | `refimages` | one reference of the scope's filter, imported or made by the [reference](reference) stage; its coverage and uncertainty maps sit beside the mosaic, and its mosaic catalog (`refimcatalogs`, `cattype` 1) gives the reference FWHM |
 | `psfs`, kind `science` | the science image's PSF for the scope's filter and SCA |
+| `psfs`, kind `reference` | under `reference_psf = "precomputed"`, or `"measured"` with a `reference_psf_set` named: the official row of the run's set for the scope's filter and SCA, key `{dataset, psf_set, fid, sca, kind}` |
 
-Any other product, a second input of one kind, a `psfs` row of another
-kind, or an input whose key is not the scope's fails the job before a
-manifest is written.
+Any other product, a second input of one kind, a `reference` row the
+settings do not call for or of another set, a missing one they do, or an
+input whose key is not the scope's fails the job before a manifest is
+written.
 
-The reference image's PSF is not an input: it is derived data, measured
-by the job ({ref}`ruling <decision-reference-psf-measured>`). Right after
+`[difference] reference_psf` chooses the reference image's PSF. Under
+`"measured"`, the base, it is derived data, measured by the job
+({ref}`ruling <decision-reference-psf-measured>`). Right after
 the resampled reference's background is subtracted, the job finds its
 stars (DAOStarFinder at 8σ on the pixels finite and covered at the
 coverage threshold; peak at least 400 times the clipped noise and at
@@ -52,9 +57,12 @@ science PSF's because the ePSF is built on 31-pixel stamps and holds
 nothing beyond 15 pixels, where the science PSF still holds 3.3% of its
 flux: given the truncated stamp, ZOGY left a ring 10 to 20 pixels out at
 every bright star (run 42, pass 4: 190 of 449 sources above S/N 20), and a
-sub-pixel resampling kernel leaves the wings unchanged. Fewer than ten stars stops the job with
-exit 65 and `refpsf: N stars, 10 needed` on the job row; there is no
-fallback. The stamp is published as `refimage_psf.fits.gz`, and the
+sub-pixel resampling kernel leaves the wings unchanged. When the run
+names a `reference_psf_set`, any measurement error, fewer than ten stars
+or another, falls back to the set's bound row, read as under
+`"precomputed"` ({ref}`ruling <decision-reference-psf-fallback>`). With no
+set named, fewer than ten stars stops the job with exit 65 and `refpsf: N
+stars, 10 needed` on the job row, and any other error fails it too. The stamp is published as `refimage_psf.fits.gz`, and the
 manifest's `metrics` hold `refpsf_sigma_px`, `refpsf_stars`,
 `sci_psf_sigma_px` and `psf_centroid_offset_x_px` and `_y_px` (the
 reference stamp's centroid minus the science stamp's). On run 17's pass 4
@@ -65,6 +73,18 @@ left 8 and 6 stars of 2,100 and 683 detections and failed every
 difference, so it is stated in units of the noise (fixes task 5, 400σ:
 45 and 19 stars on the resampled references).
 
+Under `"precomputed"` the job reads the bound row of the run's set
+({ref}`ruling <decision-reference-psf-precomputed>`): it fetches the
+row's `filename`, checks its MD5 against `checksum` and that the stamp is
+an odd square the science PSF's size, normalises it, and writes it as
+`refimage_psf.fits` with `PSFKIND`, `PSFSET` and `PSFID` saying so. A
+missing file or one that fails a check stops the job with exit 65, and so
+does a `"measured"` job's fallback that fails them, with the measurement's
+error beside its own. The manifest's `refpsf` records the mode, the set,
+the row (`psfid`, `filename`, `checksum`) and, under `"measured"` with a
+set named, `fallback` and `measure_error`. `"science"` writes the science
+PSF for both images, measuring nothing.
+
 **Quality numbers.** Beside those, the manifest's `metrics` carry the
 measurements that would have shown the null test's detections to be
 artefacts on its first run, each from arrays the job already holds and
@@ -73,8 +93,8 @@ absent, never zero, when it cannot be made: the registration offset
 PSF's stars, before the subpixel shift), the reference stars' width and
 its ratio to the science PSF's, the core (within 2.5 pixels) and ring
 (2.5 to 6) fractions of the difference over star flux at the 30 brightest
-isolated stars (under `reference_psf = "science"`, which measures no
-reference PSF, the residual, ring and registration stars are the reference
+isolated stars (when the job measures no reference PSF, under `"science"`,
+`"precomputed"` or a fallback, the residual, ring and registration stars are the reference
 mosaic's SExtractor catalog mapped onto the science grid, the registration
 stars the residual stars' rule applied to it), the noise correlation, the usable fraction (finite and
 covered pixels), the candidates before the cap and the sources after it,
@@ -114,25 +134,43 @@ work directory with `dev`'s file names and command lines.
 
 The L2 image is moved to the primary HDU and converted to DN/s, with a
 simple-model uncertainty image. SExtractor catalogs it for the FWHM of
-its point sources. Its SIP distortion is rewritten as PV, and SWarp
+its point sources, with `MAG_ZEROPOINT` the image's `ZPTMAG`, its AB
+zero point for DN/s ({ref}`ruling <decision-catalog-ab-zeropoints>`). Its SIP distortion is rewritten as PV, and SWarp
 resamples the reference, its coverage and its uncertainty onto the
 science grid. bkgest subtracts the background of the science image and
 of the resampled reference. Gain matching compares the two images'
 SExtractor catalogs for the reference's scale factor and the median
 offsets, using the science image's own zero point and the reference's
 `MAGZP`; with too few matched sources it falls back to the zero points
-and zero offsets.
+and zero offsets. Its two SExtractor runs keep `MAG_ZEROPOINT` 0, as
+`dev`'s do, because gain matching adds the reference's zero point to
+their magnitudes itself.
 
 NaNs in ZOGY's inputs are replaced, extreme artifact pixels are
-repaired, and the reference is shifted by the median offsets. ZOGY runs
-by subprocess. Its difference and significance images are masked where
+repaired when `[difference.sci_image] repair_extreme_artifact_pixels`
+is true (the base's value; the flight overlay sets false), and the
+reference is shifted by the median offsets. ZOGY runs
+by subprocess, unless `[difference.zogy] run_zogy` is false, which skips
+everything of ZOGY's in this paragraph
+({ref}`ruling <decision-run-zogy>`). Its difference and significance images are masked where
 the reference coverage is below threshold, the NaNs are restored, and
 negative copies are made. The stage then makes the difference's
 uncertainty image and the positive and negative SExtractor and
-Photutils PSF-fit catalogs. SFFT follows with its own; the naive
+Photutils PSF-fit catalogs, the SExtractor magnitudes on the science
+image's `ZPTMAG`, since every difference image is on the science image's
+flux scale. SFFT follows with its own; the naive
 subtraction follows with its image, uncertainty and SExtractor catalogs
 and no PSF-fit catalog, so its two catalog-outcome bits (4 and 5) are
 never set.
+
+SFFT, `modules/sfft/sfft_rapid_crowded.py`, fits its kernel on the
+pixels its masks leave: under the shipped block, the segmentation's
+sources less a disc around each gain-match catalog source at or above
+the bsmask threshold, each disc centred on the source's catalog position
+({ref}`ruling <decision-sfft-mask-offset>`). Where a dataset sets
+`sfft_zero_margin` or `sfft_bsmask_isoarea`, the zero-filled pixels and
+their margin, and the sources of large isophotal area, are left out too
+({ref}`ruling <decision-sfft-kernel-masking>`).
 
 Every external tool runs checked, SFFT included: a nonzero exit fails
 the job with exit 70 and `ToolFailed: <tool> exited with code <n>; its
@@ -154,6 +192,20 @@ about 4 px, and passing the mask alone does not change that. A star
 whose own peak pixel is masked is still missed
 ({ref}`ruling <decision-psfcat-nan-fill>`).
 
+Under `[psf] fit_model = "oversampled"` ([psf](psf)), SFFT's PSF fits,
+its two PSF-fit catalogs and the fit at each xsource, model the source
+with the oversampled stamp kept beside the science PSF
+(`<science PSF stem>_oversampled.fits`, `OVERSAMP` 3 for commissioning's
+library) in place of the science PSF itself, as photutils' `ImagePSF`
+with that oversampling, so each source is fitted at its own sub-pixel
+phase. A missing companion rejects the job (exit 65), and the setting is
+refused with `crossconv_flag` true, where SFFT's difference PSF is no
+longer the science PSF. Every other reader of the science PSF keeps the
+phase-averaged stamp: SFFT itself and the difference PSF it publishes, the
+reference PSF under `reference_psf = "science"`, and ZOGY, whose
+catalogs keep its own difference PSF
+({ref}`ruling <decision-flight-psf-fit-oversampled>`).
+
 **`dev`'s pixel columns.** On every row of both SFFT PSF-fit catalogs,
 before the cap and whichever differencer is published, the job measures
 `dev`'s `sumrat` (`sum(p) / sum(|p|)` over a 5 x 5 stamp after a 3 x 3
@@ -170,37 +222,55 @@ difference (`pixel_columns_s`).
 ## Declared outputs
 
 The stage publishes, under `diff/` in the attempt's prefix, the files
-that a person or the packet stage reads, and nothing else
-({ref}`ruling <decision-difference-trimmed>`). `dev` uploads every working file
-for diagnosis; on the HLWAS ramp that was 72 files and 2.5 GB a job,
-89% of the run's bytes. What is kept, and the reader that earns it; the
-published differencer's files carry its prefix (`zogy_diffimage_…`
-under `zogy`, `sfftdiffimage_…` under `sfft`):
+`dev` uploads ({ref}`ruling <decision-difference-keeps-dev-files>`, which
+replaced the trim of {ref}`2026-10-22 <decision-difference-trimmed>`).
+Before the trim that was 72 files and 2.5 GB a job on the HLWAS ramp,
+89% of the run's bytes. The files a person or the packet stage reads,
+and the reader that earns each:
 
 | File | Why it is kept |
 |---|---|
-| `zogy_diffimage_masked.fits.gz` or `sfftdiffimage_masked.fits.gz` | the difference; the `diffimages` row names it, and `packet` reads it for the difference cutout and forced photometry |
-| `zogy_diffimage_uncert_masked.fits.gz` or `sfftdiffimage_uncert_masked.fits.gz` | its uncertainty, read by forced photometry |
+| `sfftdiffimage_masked.fits.gz` | SFFT's positive difference; the `diffimages` row names it, and `packet` reads it for the difference cutout and forced photometry |
+| `sfftdiffimage_uncert_masked.fits.gz` | its uncertainty, read by forced photometry |
 | `awaicgen_output_mosaic_cov_map_resampled.fits.gz` | the mask: the resampled reference coverage map the difference is masked with |
-| `zogy_diffimage_masked_psfcat[_negative].parquet`, `sfftdiffimage_masked_psfcat[_negative].parquet` | the catalogs, uncapped: the published differencer's positive one is the catalog `sources` is the capped set of; the other three are diagnostics read by no stage; SFFT's two carry the pixel columns |
-| `diffpsf.fits.gz` or `sfftdiffpsf.fits.gz` | the difference's PSF, for forced photometry on the difference |
-| `refimage_psf.fits.gz` | the reference PSF the job measured and gave the differencers |
+| `zogy_diffimage_masked_psfcat[_negative].parquet`, `sfftdiffimage_masked_psfcat[_negative].parquet` | the catalogs, uncapped: SFFT's positive and negative ones are the catalogs `sources` is made from ({ref}`ruling <decision-negative-sources>`); the other two (ZOGY's two only when `run_zogy` is true) are diagnostics read by no stage; SFFT's two carry the pixel columns |
+| `sfftdiffpsf.fits.gz` | the difference's PSF, for forced photometry on the difference |
+| `refimage_psf.fits.gz` | the reference PSF the job measured, or the science PSF or the set's row it copied, and gave the differencers |
 | `bkg_subbed_science_image.fits.gz` | forced photometry on the science image, and the science cutout |
 | `awaicgen_output_mosaic_image_resampled_gainmatched.fits.gz` | the template cutout |
 
 The difference, its uncertainty, the mask and the published catalog
-are the ruling's. Three of the others are what `packet` reads, the
-reference PSF is the job's own measurement, kept for whoever checks
+are the trim's. Three of the others are what `packet` reads, the
+reference PSF is the one the differencers got, kept for whoever checks
 the subtraction (15 KB), and the three other catalogs are what a
-comparison of the differencers reads. Every
-FITS file is gzipped at level 1 as the intake's are, the `diffimages`
-row names the `.fits.gz`, and its checksum is the MD5 of the gzipped
-file. Everything else, the unpublished differencer's and the naive
-images, the intermediates and the input copies, is removed before the upload.
-There is no setting to keep more: a variant is made again by rerunning
-the job. `packet` finds a difference image's PSF and uncertainty from
+comparison of the differencers reads.
+
+The rest of `dev`'s uploads are kept beside them for diagnosis; no stage
+reads them:
+
+| Step | Files |
+|---|---|
+| input | the L2 science image |
+| reformat | `<sci>_reformatted.fits.gz`, `<sci>_reformatted_unc.fits.gz`, and its PV-header copy `<sci>_reformatted_pv.fits.gz` |
+| resample | `awaicgen_output_mosaic_image_resampled.fits.gz` and `awaicgen_output_mosaic_uncert_image_resampled.fits.gz`, before gain matching |
+| PSF | the normalized science PSF, `<sci_psf>_normalized.fits.gz` |
+| gain match | `bkg_subbed_science_image_scigainmatchsexcat.txt`, `awaicgen_output_mosaic_image_resampled_refgainmatchsexcat.txt`, `awaicgen_output_mosaic_uncert_image_resampled_gainmatched.fits.gz` |
+| SFFT | `sfftsoln.fits.gz`, `sfftdiffimage_masked_negative.fits.gz`; with `crossconv_flag`, `sfftsoln_cconv.fits.gz`, `sfftdiffimage_dconv_masked_negative.fits.gz` and `sfftdiffimage_cconv_masked[_negative].fits.gz` |
+| ZOGY (when `run_zogy`) | `zogy_diffimage_masked[_negative].fits.gz`, `zogy_diffimage_uncert_masked.fits.gz`, `diffpsf.fits.gz`, `scorrimage_masked[_negative].fits.gz` |
+| naive (when `naive_diffimage_flag`) | `naive_diffimage_masked[_negative].fits.gz`, `naive_diffimage_uncert_masked.fits.gz` |
+| catalogs | each differencer's SExtractor text catalogs, `<detection image>[_negative].txt`; SFFT's and ZOGY's Photutils `*_psfcat[_negative].txt`, `*_psfcat_finder[_negative].txt` and `*_psfcat_residual[_negative].fits.gz` (a sign's three only when its catalog was made) |
+
+The SFFT SExtractor catalogs are as SExtractor wrote them; `dev` writes
+its extra columns into its copies, and here those columns are only in
+`xsources`. Every FITS file is gzipped at level 1 as the intake's are
+and its original removed; the `diffimages` row names the `.fits.gz`,
+and its checksum is the MD5 of the gzipped file. Everything `dev` does
+not upload (the input copies, SWarp's weight maps, bkgest's scratch
+files, the unmasked ZOGY, S_corr and naive differences, SFFT's
+segmentation maps and the science image's SExtractor catalog) is
+removed before the upload. `packet` finds a difference image's PSF and uncertainty from
 the image's own file name, so a run published before the trim, with
-plain FITS, or under the other differencer, reads as before. Trimming and compressing change no pixel: the
+plain FITS, or with ZOGY published, reads as before. Trimming and compressing change no pixel: the
 packets of four epochs published both ways had byte-equal cutouts, 781
 of 781.
 
@@ -208,33 +278,39 @@ The manifest declares four tables:
 
 | Table | Rows |
 |---|---|
-| `diffimages` | one, the published differencer's image, keyed (dataset, expid, sca, fid); `rid`, `rfid`, `field`, `jd`, the centre and four corners, `infobitssci` (`dev`'s catalog-outcome mask, one bit per differencer and sign with no PSF-fit catalog), `infobitsref` (the reference's grade), `status` 1, the file's MD5 |
-| `sources` | the published differencer's positive PSF-fit catalog, mapped onto the `sources` columns exactly as the import maps `dev`'s, inside `dev`'s fit-position bounds, under `sfft` through `dev`'s database prefilter (below), then the brightest `max_sources` by flux over its error (0 keeps every source); `sumrat`, `nneg` and `nbad` from the catalog, null under `zogy` |
+| `diffimages` | one, SFFT's positive difference image, keyed (dataset, expid, sca, fid); `rid`, `rfid`, `field`, `jd`, the centre and four corners, `infobitssci` (`dev`'s catalog-outcome mask, one bit per differencer and sign with no PSF-fit catalog), `infobitsref` (the reference's grade), `status` 1, the file's MD5 |
+| `sources` | SFFT's positive and negative PSF-fit catalogs, as `dev`'s loader loads them, each row with its sign as `isdiffpos` and a negative row's `sid` numbered after the positive catalog's ids ({ref}`ruling <decision-negative-sources>`), mapped onto the `sources` columns exactly as the import maps `dev`'s, inside `dev`'s fit-position bounds, through `dev`'s database prefilter (below), then per sign the brightest `max_sources` by flux over its error (shipped -1, no cap, every source, as `dev`; 0 keeps none); `sumrat`, `nneg`, `nbad` and the real/bogus score from the catalog |
 | `objects` | the objects this job founded: one per accepted source that matched no object of its own field or a neighbouring field as the job read them, founded in the source's own field, its id the position hash of that source |
 | `memberships` | this epoch's matches, onto objects it read and onto those it founded: each with the source's offsets from the object's founding position and its flux, the membership's share of the object's sufficient sums |
 
-**`dev`'s database prefilter**, under `diff_flavor = "sfft"` only, ports
+**`dev`'s database prefilter** ports
 the cut `dev`'s loader makes on SFFT's catalog: after the fit-position
 bounds and before the cap, a source is kept when its `sumrat` is finite
-and above `[difference.database_prefilter] sumrat_prefilter_threshold`
-(0.4) and its nearest pixel is at least 2 px from every edge. A null
+and above `[difference.sources_database_prefilter] sumrat_prefilter_threshold`
+(0.4), for each sign, and its nearest pixel is at least 2 px from every edge. A null
 `sumrat` is rejected, where `dev` passes it, and the edge cut is
 `dev`'s XSources rule applied here to the PSF-fit catalog. `""`
-applies none of it, the raw SFFT control. `dev`'s real/bogus cut is not
-there, since no score is computed. Under `sfft` the metrics'
-`n_candidates` counts after the cut; under `zogy` the source set is not
-prefiltered.
+applies none of it, the raw SFFT control. A source with a finite rb
+score at or below `rb_prefilter_threshold` (0.0, `dev`'s) is dropped, an
+unscored one passing, and so is one whose PSF-fit S/N, `flux_fit /
+flux_err`, is at or below `snr_prefilter_threshold` when one is set; each
+is `""` for none, and the S/N one ships `""`: `dev` makes no S/N cut on
+its sources and what one costs in recovered transients is unmeasured
+({ref}`ruling <decision-sources-prefilter>`). The metrics' `n_candidates` counts after the cut. The quality
+metrics (`n_candidates`, `n_sources`, `n_sources_snr_gt20` and the rest)
+are the positive sources', so the gate reads what it read before;
+`n_candidates_negative` and `n_sources_negative` count the negatives.
 
 The stage draws `pid` from the `diffimages` identity sequence while it
-reads its inputs, so the source rows carry it. A run has one published
-differencer, so the other's and the naive images are never rows.
-A missing PSF-fit catalog of the published differencer publishes an
+reads its inputs, so the source rows carry it. Only SFFT's positive
+image is a row; ZOGY's and the naive images never are.
+A missing SFFT positive PSF-fit catalog publishes an
 empty source set with its outcome bit set (`sources` is declared valid
 when empty, `empty_ok`), where `dev`'s loader skips the job. The manifest also
 records the zero point and where it came from, both FWHMs, the scale
 factor, the registration residuals, the catalog counts, the count of
-sources before the cap, `differencer` and both differencers' source
-counts, and the published files with
+sources before the cap and kept, per sign, the real/bogus summary per sign, `differencer` and both differencers' source
+counts (ZOGY's null when `run_zogy` is false), and the published files with
 their plain and gzipped bytes, the gzip's seconds and what was removed.
 
 ## Association
@@ -245,9 +321,10 @@ field ({ref}`ruling <decision-association-by-source-field>`). After the
 catalog, it groups the sources the run's `[associate]` table accepts
 (fit flags zero once the informational bright-footprint bit is cleared,
 S/N at least `min_snr`) by the tessellation field each falls in,
-wherever on the image that is. It reads the run's objects in those
+wherever on the image that is. It reads the dataset's objects in those
 fields and their neighbours in one short query, the objects every
-published difference job of the run has founded there, and records that
+published difference job of the dataset has founded there, of any run
+({ref}`ruling <decision-objects-across-runs>`), and records that
 read exactly: one `objects` input per (field, founding job) it saw, in
 the manifest's `reads`, which the publisher writes to `job_inputs`.
 This is the one input read at execution rather than named at launch.
@@ -264,11 +341,12 @@ were detected. Under the field rule 0.97 of the detected are alerted.
 
 The manifest's `catalog` names `fields`: every field that gained an
 object or a membership, and each one's neighbours. At publish, under
-transaction-scoped locks on the run and each of those fields, taken in
-ascending field order in one statement, the publisher reads the objects
+transaction-scoped locks on the dataset and each of those fields, taken all
+at once or none in one statement that never waits (when one is held the
+publisher rolls back and tries again), the publisher reads the objects
 founded since the job's read in those fields, by jobs not in its
-recorded read. Two jobs founding either side of a boundary share a
-lock, so they serialise, and no lock cycle can form. A founded object within the radius of one of them is
+recorded read, of any run. Two jobs founding either side of a boundary,
+or of two runs at one star, share a lock, so they serialise, and no lock cycle can form. A founded object within the radius of one of them is
 not inserted; its memberships go to that object, each one whose source
 is within the radius of it, rebased to its origin. The manifest records
 the outcome as `reconcile`. Two epochs of one field in flight at once
@@ -284,29 +362,39 @@ outside the image's own field.
 ## Settings
 
 The run's `[difference]` table in `rapidpipe/settings/foundation-thin.toml`
-holds `max_sources` (500), `dev`'s fit-position bounds and the published
-differencer, and one
+holds `max_sources` (-1, no cap; a non-negative value keeps the
+brightest that many per sign, 0 none, and anything below -1 is refused), `dev`'s fit-position bounds, and one
 subtable per `dev` ini section with `dev`'s values. The tool tables
 (`[difference.sextractor_sciimage]`, `_gainmatch`, `_diffimage`,
 `_diffimage_sfft`, `_diffimage_naive` and `[difference.swarp]`) copy
-`dev`'s sections verbatim. The others, where a value is new with the
-port or departs from `dev`:
+`dev`'s sections verbatim, `sextractor_mag_zeropoint` 0.0 included. At
+run time the job's copies of `_sciimage` and `_diffimage` take the
+science image's `ZPTMAG` instead, which every difference-image catalog,
+SFFT's and the naive subtraction's included, starts from; `_gainmatch`
+stays 0 and the run's stored body is unchanged
+({ref}`ruling <decision-catalog-ab-zeropoints>`). The others, where a
+value is new with the port or departs from `dev`:
 
 | Setting | Value | Meaning |
 |---|---|---|
-| `diff_flavor` | `"sfft"` | the published differencer, `dev`'s `[ALERTS] diff_flavor`: `"sfft"` or `"zogy"`, anything else refused; `sfft` as `dev`, with `dev`'s prefilter (Measured, below) |
+| `diff_flavor` | retired | once the published differencer, `"sfft"` or `"zogy"`; only SFFT's image is registered now ({ref}`ruling <decision-sfft-only-registered>`), so a run or overlay naming it is refused and a run body from before may carry only `"sfft"` |
 | `[difference.paths] python`, `[difference.sfft] python_cmd`, `activate_cmd` | empty | ZOGY and SFFT run in the stage's own interpreter; `dev` hard-codes `python3.11` and its own SFFT environment |
 | `[difference.paths] bkgest_code`, `bkgest_include_dir` | `bkgest`, `/opt/rapid/share/bkgest` | bkgest as the pipeline image installs it, where `dev`'s `/code/c` tree is absent |
 | `[difference.paths] work_subdirectory` | `diff` | the working directory under the attempt's prefix |
 | `[difference.awaicgen] zprefimg` | empty | an override of the reference zero point; empty reads the reference's `MAGZP` |
 | `[difference.zogy] astrometric_sigma` | 0.0 | ZOGY's astrometric inputs, 0.0 as `dev` overrides them |
-| `[difference.sfft] run_sfft`, `crossconv_flag` | true, false | SFFT runs, without cross-convolution for these simulations, as in `dev`; under `diff_flavor = "sfft"`, `run_sfft = false` fails the settings check; a dataset's overlay may carry its own block, and HLWAS's is `dev`'s OpenUniverse block (cross-convolution, segmentation, gain-match catalogs, bsmask 50 / 100; [datasets](datasets)) |
+| `[difference.zogy] run_zogy` | true | ZOGY runs, as `dev`'s `[ZOGY] run_zogy`; false skips its images and catalogs (bits 0 and 1 never set) ({ref}`ruling <decision-run-zogy>`) |
+| `[difference.sfft] run_sfft`, `crossconv_flag` | true, true | SFFT runs under `dev`'s OpenUniverse block (cross-convolution, segmentation, gain-match catalogs, bsmask 50 / 100), the base's for every dataset ({ref}`ruling <decision-sfft-block-base>`); `run_sfft` must be true, as `dev`'s, and false fails the settings check ({ref}`ruling <decision-sfft-only-registered>`); a dataset's overlay may carry its own values: GBTDS and RimTimSim carry `dev`'s socsims block ({ref}`GBTDS <decision-gbtds-sfft-socsims>`, {ref}`RimTimSim <decision-rimtimsim-sfft-socsims>`) and the flight overlay `crossconv_flag` false ({ref}`ruling <decision-flight-crossconv-off>`, [datasets](datasets)) |
+| `[difference.sfft] sfft_zero_margin` | empty; flight 2 | commissioning's kernel-fit masking, not in `dev`: pixels that are 0 in either image (the stage's NaN fill) and those within this many pixels of one are left out of SFFT's kernel fit; empty leaves the option off the command ({ref}`ruling <decision-sfft-kernel-masking>`) |
+| `[difference.sfft] sfft_bsmask_isoarea`, `sfft_bsmask_isofactor` | empty, empty; flight 2000, 2.0 | commissioning's: catalog sources with `ISOAREA_IMAGE` at or above the area are also masked, radius the larger of the bsmask radius and the factor times `sqrt(ISOAREA_IMAGE / pi)`, for a star whose missing saturated core leaves `FLUX_MAX` low; the factor is passed only with the area ({ref}`ruling <decision-sfft-kernel-masking>`) |
 | `[difference.sumrat]` | `stamp_size` 5, `filter_size` 3, `lower_median` false | `dev`'s `[SUMRAT]`; `false` takes the mean of the two middle values of an even count, so pure noise's sumrat is about 0, where ZTF's median is biased to about −0.32 |
 | `[difference.extra_catalog_cols]` | `nneg_nbad_stamp_size` 5, `pixel_cols_bkg_box` 64, `pixel_cols_bkg_filter_size` 3 | `dev`'s `[EXTRA_CATALOG_COLS]`: the `nneg` and `nbad` stamp and the local background the three columns are measured after |
-| `[difference.database_prefilter] sumrat_prefilter_threshold` | 0.4 | `dev`'s `[DATABASE_PREFILTER]`, applied under `sfft` only; `""` applies no prefilter |
-| `[difference.naive_diffimage] naive_diffimage_flag` | true | the naive subtraction runs, a diagnostic |
+| `[difference.sources_database_prefilter]` | `sumrat_prefilter_threshold` 0.4, `rb_prefilter_threshold` 0.0, `snr_prefilter_threshold` `""` | the `sources`' cuts, both signs, in this job and the import, kept apart from the `xsources`' ({ref}`ruling <decision-sources-prefilter>`): sumrat and the 2 px edge (`""` applies neither), a finite rb at or below 0.0, a PSF-fit S/N at or below the threshold when one is set; `""` is no such cut, and the S/N one ships off until a run has measured its cost |
+| `[difference.xsources_database_prefilter]` | `sumrat_prefilter_threshold` 0.4, `rb_prefilter_threshold` 0.0, `snr_prefilter_threshold` 5.0 | `dev`'s `[DATABASE_PREFILTER]`, the `xsources`' cuts and the selection of the xsources the PSF fits run on; `""` is no such cut |
+| `[difference.naive_diffimage] naive_diffimage_flag` | true | the naive subtraction runs, a diagnostic; false skips its image and catalogs, as `dev`'s |
 | `[difference.fake_sources] inject_fake_sources_flag` | false | fake-source injection is not ported; true is refused |
-| `reference_psf` | `"measured"` | the reference PSF the differencers are given: `"measured"`, from the resampled reference's stars, or `"science"`, the science PSF for both images, for a field whose reference stars cannot be measured (the GBTDS bulge, [datasets](datasets)) |
+| `reference_psf` | `"measured"` | the reference PSF the differencers are given: `"measured"`, from the resampled reference's stars; `"science"`, the science PSF for both images, for a field whose reference stars cannot be measured (the GBTDS bulge, [datasets](datasets)); or `"precomputed"`, the row of the run's `reference_psf_set`, `dev`'s static reference PSF as an option (flight) ({ref}`ruling <decision-reference-psf-precomputed>`) |
+| `reference_psf_set` | `""` | the imported reference PSF set the run reads, by name; `"precomputed"` with none is refused at `run create` ({ref}`ruling <decision-precomputed-needs-set>`), and under `"measured"` a set named is the fallback ({ref}`ruling <decision-reference-psf-fallback>`) |
 | `[difference.statistics] clip_correction_seed` | 0 | seeds the clipped-statistics correction's random draw; negative is `dev`'s unseeded draw |
 
 With the seed pinned, the same inputs give the same pixels and rows,
@@ -418,13 +506,13 @@ SFFT's positive PSF-fit catalogs are now 71% of that job.
   sources with known positions.
 - `dev`'s real/bogus score, left out of the thin chain: no score is
   computed. Its database prefilter cut is ported (above).
-- Whether the published differencer returns to `sfft`. Under HLWAS's
-  OpenUniverse block SFFT trails ZOGY only at AB 26 and 26.5, at half
-  the false positives (Measured). Excluding the zeroed DQ cores from
-  SFFT's fit in the stage is the lever not yet measured, and the other
-  datasets' blocks are unchecked for the same effect. Under the shipped
-  block `n_sources_snr_gt20` sits at the cap on every epoch, so the
-  gate's count check cannot see such an SFFT epoch off-scale.
+- Excluding the zeroed DQ cores from SFFT's fit on the simulations. The
+  lever is built, `sfft_zero_margin`, and on for flight only, at
+  commissioning's value, which was chosen on a commissioning field and
+  is not measured on any dataset the rebuild runs; the other datasets'
+  blocks are unchecked for the same effect. Under the shipped block
+  `n_sources_snr_gt20` sits at the cap on every epoch, so the gate's
+  count check cannot see such an SFFT epoch off-scale.
 - Whether the naive subtraction keeps running now that its PSF-fit
   catalogs, and so its two catalog-outcome bits, are gone; its image
   and SExtractor catalogs remain, and turning it off is a settings

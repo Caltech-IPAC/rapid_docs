@@ -11,6 +11,9 @@ package `rapidpipe.foundation`, the stages `intake`, `import`, `psf`,
 Kafka publication, the reader `scripts/read_packets.py`, the run
 validation `scripts/validate_run.py`, the check script
 `scripts/check_run.sh` and the queries in `database/queries.sql`.
+The schema's entity diagram,
+[`database/schema.svg`](https://github.com/Caltech-IPAC/rapid/blob/rebuild/database/schema.svg),
+is drawn from `schema.sql` by `scripts/schema_diagram.py`.
 The [stage contract](stage-contract) page states what a stage is under
 it, and the [decisions](decisions) page records the rulings it rests
 on. The chain has run end to end on SMDC's database and AWS Batch over
@@ -55,6 +58,13 @@ who, when, why, the code revision, the full settings body inline, and
 the one survey and dataset the run is for. There is no settings table
 and no resolution of settings at run time: a stage reads its own table
 from the run's body.
+
+The dataset is a row of `datasets`: its name and a description, registered once by `rapidpipe dataset create` before its
+first run. `runs.dataset` references it, so `run create` refuses a name
+the table does not hold (exit 64, naming the registered datasets) and a
+misspelt `--dataset` cannot found an object catalog of its own. The
+run, not the dataset, records the survey and overlay
+({ref}`ruling <decision-datasets-table>`).
 
 `run create` resolves the body from three layers, low to high. The
 shipped defaults, `rapidpipe/settings/foundation-thin.toml`, hold
@@ -106,27 +116,178 @@ distinct live streams:
 | `l2files` | dataset, expid, sca, fid | `l2files` |
 | `diffimages` | dataset, expid, sca, fid | `diffimages` |
 | `psfs` | dataset, fid, sca, kind | `psfs` |
-| `refimages` | dataset, field, fid | `refimages`, with children `refimimages` (members) and `refimcatalogs` (mosaic catalogs) |
-| `sources` (source set) | dataset, expid, sca, fid | `sources` |
-| `objects` (the object catalog, not bound) | dataset, survey, field, object id, founding job | `objects`, with `memberships` declared beside each source set |
+| `refimages` | dataset, field, fid | `refimages`, with children `refimimages` (members), `refimcatalogs` (mosaic catalogs) and `refimmeta` (quality measurements) |
+| `sources` (source set) | dataset, expid, sca, fid | `sources`, from SFFT's positive and negative Photutils PSF-fit catalogs, each row with its sign as `isdiffpos` ({ref}`ruling <decision-negative-sources>`), with extra columns computed after them (`sumrat`, `nneg`, `nbad`, the real/bogus score); optional: a run may skip loading them ({ref}`ruling <decision-skip-sources>`), and the set is then declared with no rows, so its binding still opens |
+| `xsources` (in the source set, not bound) | dataset, expid, sca, fid | `xsources`, always loaded: `dev`'s SExtractor sources of the SFFT image, from its positive and negative SExtractor catalogs, with extra columns computed after them (`sumrat`, `nneg`, `nbad`, DAOStarFinder's sharpness and roundness, a 5 × 5 PSF fit, the real/bogus score; below); official when their source set is |
+| `objects` (the object catalog, not bound; no survey, {ref}`ruling <decision-objects-without-survey>`) | dataset, field, object id, founding job | `objects`, with `memberships` declared beside each source set; optional with `sources`: a set loaded with no rows associates nothing |
+| `xobjects` (the xsources' object catalog, not bound; no survey, as `objects`) | dataset, field, xobject id, founding job | `xobjects`, with `xmemberships` declared beside each source set; always made, from the `xsources` |
 | `packets` (packet set) | dataset, expid, sca, fid | `packets`, with children `forced` and `external` |
 | `catalogs` (reference catalog) | dataset, name, version | `catalogs` |
 
 A source is identified by its set and its source id, an object by its
 founding job and its object id, a packet by its set and its source.
-Objects and memberships carry no binding of their own: a membership is
-official when its source set is, and an object when one of its
-memberships is. A set is
+A source id, `sid` or `xsid`, is numbered within its set, not drawn from
+a database sequence as `dev`'s are, so it is unique only with its job
+({ref}`ruling <decision-per-set-source-ids>`).
+Objects, memberships, xobjects, xmemberships and xsources carry no
+binding of their own: a membership, an xmembership or an xsource is
+official when its source set is, an object when one of its memberships
+is, and an xobject when one of its xmemberships is. A set is
 identified by the job that wrote it, so a job that writes a set binds
 exactly one key of that set's product.
+
+**Source rows are stored by observation date and SCA**
+({ref}`ruling <decision-sources-children>`). As in `dev`, each row of
+`sources` lives in a child table that inherits it, the one for the UT day
+of the row's `mjdobs` and its SCA, named `sources_<yyyymmdd>_<sca>`, and
+the parent holds none. `sources_20261104_8` holds SCA 8's sources from
+exposures that began on 2026-11-04 UT (an MJD day begins at 0h UT). A
+source set is one exposure on one SCA, so a whole set lands in one child.
+A `CHECK (false)` that the children do not inherit refuses any row in the
+parent, and each child's own `CHECK` holds it to its date and SCA, so a
+row cannot land in the wrong child and a query that filters on `mjdobs`
+or `sca` skips the children it excludes. A query on `sources` or
+`sources_official` reads every child.
+
+The publisher makes the children a set needs before the transaction that
+loads it, in a short transaction of its own, by calling
+`create_catalog_child(parent, mjdobs, sca)`. The schema's owner runs that
+function, because the pipeline's role holds table grants only. A child is
+made as `dev`'s loaders make one, `LIKE` the parent with its defaults and
+its `(job, sid)` unique index, then `INHERIT`, which locks the parent
+`SHARE UPDATE EXCLUSIVE`, a lock that loads and reads do not wait for.
+The publisher then loads each child by bulk `COPY`, as `dev`'s loaders do;
+every other table takes `INSERT`. The children are logged. `dev`'s are
+unlogged, and PostgreSQL empties an unlogged table after a crash, while a
+published row here is never deleted. A child carries no foreign key to
+`jobs`, as `dev`'s carry none, since adding one would lock `jobs` against
+every publish in flight; the publisher sets `job` from the job row it
+holds locked.
+
+**`xsources` holds `dev`'s SExtractor sources of the SFFT difference
+image** ({ref}`ruling <decision-xsources>`). The difference job writes
+them beside its source set. They come from the
+positive and the negative SExtractor catalog, with the extra columns
+`dev`'s science pipeline adds to those catalogs: `sumrat`, `nneg` and
+`nbad` at the windowed position; DAOStarFinder's sharpness and roundness
+at the convolved image's peak; a 5 × 5 PSF fit's flux, S/N, reduced χ²,
+pixel count, flags and `cfit`; and RuBR-AT's score and label. The fit
+runs only on the sources that pass the sumrat and S/N cuts of
+`[difference.xsources_database_prefilter]`
+and lie inside the image, as in `dev`. Both signs are scored, as in
+`dev`, though the model was trained on positive sources. The rows kept
+are the ones `dev`'s XSources loader keeps: inside the image more than 2
+pixels from its edge, and not cut by the prefilter. A source is dropped
+when its finite sumrat is at or below 0.4, its finite rb score at or
+below 0.0, or its finite S/N in the 3 px aperture at or below 5; a
+missing value is never cut. Each row carries its own tessellation field
+and HEALPix indices. `xsources` is split and loaded like `sources`, into
+`xsources_<yyyymmdd>_<sca>` by `COPY`. Its rows belong to the source
+set, so `xsources_official` follows the set's binding. The import reads
+the extra columns `dev` wrote into an imported epoch's catalogs instead
+of computing them ({ref}`ruling <decision-import-both-signs>`).
+The pipeline, the operator scripts and the named queries read the child
+tables their task needs and never a parent
+({ref}`ruling <decision-children-reads>`). A query on `sources`,
+`xsources` or their `_official` views visits every child, and the
+children grow by up to 18 a night. A source set's child is found
+without the parent: the job that wrote the set also wrote its difference
+image, whose L2 row's `mjdobs` (its own `jd` when it has no L2 row) and
+whose own SCA name the child, `source_set_child(parent, job)` in the
+schema. SQL reads a set's rows through `sources_of(jobs)` and
+`xsources_of(jobs)`, which read the named sets' children only. The
+packet job reads its own set from that child. It reads the triggers'
+members in two steps: their memberships first, then each member's row
+from the child that holds it. Autovacuum keeps every child's statistics;
+the publisher runs no `ANALYZE`. A query by hand on a parent stays
+correct, and the children's `CHECK` constraints let one that filters on
+`mjdobs` or `sca` skip the children it excludes.
+
+**Object, membership, packet and forced rows are stored by field**
+({ref}`ruling <decision-field-children>`). `objects`, `memberships`,
+`packets` and `forced` keep their rows in child tables that inherit them,
+one per Roman tessellation field, `<parent>_<field>`, as `dev`'s
+`astroobjects` and `merges` are split by field; the parents hold none.
+Every row is filed under its object's field. An object's field is the
+field of the source that founded it; `memberships`, `packets` and
+`forced` carry a `field` column set to the field of the object
+(`object_job`, `aid`) the row belongs to. An object's row, its
+memberships, its packet rows and its forced photometry therefore share
+one field's four children, while one source set's memberships and one
+packet set's rows can span the source's field and its neighbours. Each
+child's `CHECK` holds it to its field.
+
+The publisher makes these children as it makes the `sources` children,
+in a short transaction before the load, through
+`create_field_child(parent, field)`, and loads them by `COPY`. A
+membership that the reconcile attaches to an object founded in a
+neighbouring field takes that object's field; in the rare case that the
+field has no `memberships` child yet, the loading transaction makes it.
+In the same transaction the publisher records, in `job_fields`, the
+fields each job's rows went to, so a job's rows are found without a
+parent. Readers query the children their task needs: `<parent>_in(fields)`
+for the rows in some fields, `<parent>_of(jobs)` for the rows some jobs
+wrote, and `objects_official_in(fields)` for `objects_official`'s rows
+of some fields. The difference job reads its sources' fields' objects;
+the packet job reads its set's memberships, then its triggers' objects,
+their members and their forced rows in the triggers' fields. The
+operator scripts and the named queries do the same, and the unit test
+that guards the `sources` parents guards these too.
+
+**The xsources have their own object catalog, `xobjects` and
+`xmemberships`** ({ref}`ruling <decision-xobjects>`), `dev`'s
+XAstroObjects and XMerges. The difference job cross-matches its `xsources` as it associates its sources, as
+`dev`'s crossMatchXSources.py does for crossMatchSources.py's sources:
+the xsources whose SExtractor `flags` equal `[associate] xsource_flags`
+(0, as in `dev`), positive and negative together, are matched within
+`match_radius` against the dataset's xobjects of every run in their
+fields and the neighbouring fields, as the job read them
+({ref}`ruling <decision-objects-across-runs>`). An unmatched xsource founds
+an xobject in its own field, its id the hash of its position and its
+`flux0` its aperture flux, `fluxap`. Each xmembership records the
+xsource's offsets from the xobject's founding position and its `fluxap`,
+the xobject's sufficient sums, and `xobjects_official` adds them up. The
+publisher reconciles the founded xobjects at publish as it reconciles
+objects, under the same field locks, and records the outcome as
+`xreconcile`. The two tables are split by field and read like `objects`
+and `memberships`: `xobjects_in`, `xobjects_of`, `xmemberships_in`,
+`xmemberships_of` and `xobjects_official_in`. They feed alert
+production by default: `[packet] alert_catalog = "xsources"` makes
+packets and forced photometry from `xsources`, `xobjects` and
+`xmemberships`, and `"sources"` from `sources`, `objects` and
+`memberships` ({ref}`ruling <decision-packets-from-xsources>`).
+
+`xsources` are always loaded. `sources` records are loaded unless
+`[difference] skip_loading_sources_records` is true
+({ref}`ruling <decision-skip-sources>`). With it true, the job still
+declares its source set, with no rows, so the set's binding opens and
+its `xsources` are official through it. Nothing is then associated (no
+`objects` or `memberships`), the epoch's packet set is empty under
+`[packet] alert_catalog = "sources"` (under `"xsources"` it is made from
+the xsources as usual), and the quality metrics are still those of the
+set the job computed.
+A value the computation cannot produce, where `dev` writes `-999` (a
+stamp off the image, a source not fitted or with nothing left to fit, a
+source not scored), is null in the row, as `dev`'s loader loads it, and
+the job goes on; the other sources' values are unaffected. Three things
+differ from `dev`. The classifier reads the features at full precision,
+where `dev` reads them back from its text catalog. The PSF fit masks an
+uncertainty pixel of 0 or less as it masks a non-finite one, where
+photutils raises on it and `dev` then loads the whole catalog without its
+extra columns. A failure of the computation itself fails the job, where
+`dev` loads the catalog without its extra columns and so without its
+sumrat cut.
 
 The pipeline id that `dev` carries in nearly every image query is not
 in any key: a run has one differencer, and a second differencer is
 another run. A PSF's kind is in its key, `science` or `reference`
 ({ref}`ruling <decision-psf-kind>`): the science image's PSF and the
 reference image's PSF of one filter and SCA are different products,
-which the key without the kind merged. `dev`'s `psfs` has no such
-column; this is the identity rule applied.
+which the key without the kind merged. A reference PSF belongs to an
+imported set, and its key carries the set, `{dataset, psf_set, fid, sca,
+kind}`, so several sets are official side by side in one dataset
+({ref}`ruling <decision-reference-psf-precomputed>`); a science PSF's key
+has no set. `dev`'s `psfs` has neither column; this is the identity rule applied.
 
 ### Inputs are chosen at launch and recorded
 
@@ -190,19 +351,33 @@ and returns. The publisher then, serialised on the job's row:
 2. verifies every declared file against its checksum;
 3. loads the attempt's declared rows, and writes the job's state,
    published attempt and manifest;
-4. inside a savepoint, attempts the automatic binding: if the job's run
+4. inside a savepoint, attempts the automatic binding: if the stage did
+   not refuse it, the job's run
    is live for its survey and dataset, and for each output key the open
    binding is the one the job's `expects` row named, and each expected
    product's table loaded at least one row (or the manifest's `empty_ok`
    names it: a difference's `sources`, a packet set with no triggers), it
    closes those and opens the job's; otherwise it rolls back to the
-   savepoint and records the refusal on the job;
-5. commits, all of the above in one short transaction, then runs
-   `ANALYZE` on the tables it loaded, and on `official` when its
-   binding wrote there.
+   savepoint and records the refusal on the job. A stage may refuse its
+   own binding with the manifest's `refused`, a reason: a reference graded
+   status 0 does, its fatal bits the reason
+   ({ref}`ruling <decision-reference-status-0>`). A stage may also leave
+   out the expected keys of a table it did not produce this attempt with
+   the manifest's `unbound`, and the rest bind: a reference whose
+   measured PSF fell back to a set writes no `psfs` rows;
+5. commits, all of the above in one short transaction, and runs
+   nothing after it. Autovacuum keeps the tables' statistics: an
+   `ANALYZE` holds its table's self-conflicting lock to the end of its
+   transaction, so a publisher's post-commit `ANALYZE` serialised every
+   publisher behind the first table they shared (run 215, 2026-11-10:
+   794 sessions queued, 376 published differences held to the attempt
+   timeout), and the stages' reads of a child plan the same without its
+   statistics (publish-analyze).
 
 A refused job's rows stay published as an unbound candidate, visibly,
-and a later change group can bind them. A retry finds its job published
+and a later change group can bind them. The job counts as failed: the
+loop lists it under `failed` and does not submit its key again in the
+run. A retry finds its job published
 and stops; a retry after a failed attempt writes a new attempt, so a
 published prefix is never rewritten.
 
@@ -308,7 +483,7 @@ close, and the group refuses.
 contain the job id and the attempt, with their checksums. A retry
 writes new files and never overwrites a referenced one.
 
-**The object catalog is append-only per run and field, and association
+**The object catalog is append-only per dataset and field, and association
 runs in the difference job**
 ({ref}`ruling <decision-association-in-difference>`). Observations do
 not arrive in order, and an alert is the best information at the time.
@@ -317,7 +492,8 @@ waiting for its predecessor's set, assumed arrival in order and paid a
 queue wait and a loop pass for three seconds of work; F158's
 fourteen-deep chains took hours while the fan-out stages took minutes.
 Now the difference job holds the epoch's sources in memory, reads each
-touched field's objects as they stand, matches, founds an object for
+touched field's objects as they stand, every run's of its dataset
+({ref}`ruling <decision-objects-across-runs>`), matches, founds an object for
 each unmatched source, and publishes `objects.parquet` (founded here)
 and `memberships.parquet` (each membership with its source's offsets
 from the object's founding position and its flux) beside its sources.
@@ -339,10 +515,13 @@ side of a boundary from splitting into two objects.
 
 **Two epochs in flight at once are reconciled at publish.** Both can
 see no object at a new source and both found one. The publisher,
-serialised by transaction-scoped locks on every (run, field) that
+serialised by transaction-scoped locks on every (dataset, field) that
 gained an object or a membership and on each such field's neighbours,
-taken in ascending field order so two jobs founding either side of a
-boundary share a lock and never deadlock, matches the job's founded
+taken all at once or none, without waiting (a job that finds one held
+rolls back, releasing its pooler connection, and tries again after a
+jittered wait), so two jobs founding either side of a boundary, of one run or two, share a
+lock and never deadlock, and a lock waiter never holds a pool connection
+(run 177's 800 waiters filled the pipeline's pool, 2026-11-08), matches the job's founded
 objects against those founded since its recorded read in those fields,
 and attaches the duplicate's memberships to the existing object,
 rebased to its origin, instead of inserting a second. `dev`'s route,
@@ -411,7 +590,8 @@ and `dev`'s per-object forced-photometry store.
 
 | Verb | Does |
 |---|---|
-| `rapidpipe run create --who --why --revision [--settings FILE] [--overlay FILE] [--set TABLE.key=VALUE ...] --survey --dataset` | resolves the three layers, records a run with its body and layers, and prints its id |
+| `rapidpipe run create --who --why --revision [--settings FILE] [--overlay FILE] [--set TABLE.key=VALUE ...] --survey --dataset` | resolves the three layers, records a run with its body and layers, and prints its id; refuses a dataset `datasets` does not hold |
+| `rapidpipe dataset create --name --description`, `rapidpipe dataset list` | registers a dataset, or prints the registered datasets as JSON |
 | `rapidpipe official change --group FILE --who --why` | applies a change group from a JSON list of `close` and `open` items; refuses naming the binding |
 | `rapidpipe official undo <group> --who --why` | applies a group's inverse under the same rule |
 | `rapidpipe run show <id>`, `rapidpipe job show <id>` | print a run with its live binding and jobs, or a job with its inputs and bindings, as JSON |
@@ -421,6 +601,7 @@ and `dev`'s per-object forced-photometry store.
 | `rapidpipe job wait --job N [N ...] [--timeout S]` | blocks until every named job is published or failed, reconciling with Batch each check; exits 0 when all published, 1 when one failed, 2 at the timeout |
 | `rapidpipe publish --run <id> [--settings FILE]` | the recovery sweep: produces the run's official packet sets that their own jobs did not send and the gate does not hold, and stamps each (Publication to Kafka, below) |
 | `rapidpipe loop --run --filters --scas --pointings [--passes] --job-definition [--job-queue]` | carries a selection one stage forward per pass until it drains ([loop](loop)) |
+| `rapidpipe reprocess --run --stem [--skip-intake] (--job-definition [--job-queue] \| --local \| --dry-run)` | processes one L2 file of the run's dataset again, intake, difference and packet in turn, or the last two with `--skip-intake`, each job expecting the binding open on its key when it is recorded ({ref}`ruling <decision-reprocess-verb>`) |
 
 A refusal exits 1 with the binding named. The exception is a refusal
 because the job's run is not live: the job is published and its rows
@@ -492,9 +673,13 @@ characters); the traceback is in the job's log. The loop adds one
 rerun of its own: a container Batch ended without `job run` recording
 it is resubmitted once, and its rerun's death fails the loop. A retry after a late commit is safe because `job run` stops on
 a published job and otherwise takes the next attempt. Batch places a
-retry within seconds, with no backoff, so the three attempts ride out a
-database outage only as long as the connection's own retries inside
-each attempt, about 8 s each. A job can still be resubmitted by hand,
+retry within seconds, with no backoff, so what rides out a database
+outage is the connection's own retry inside each attempt: 300 s of
+connects with backoff, the Thursday window's reboot (178 s from PAUSE
+to the first login the restarted pooler accepted, in three windows)
+plus 120 s. The first refused connect logs the maintenance lock's
+holder once, so the job's log names the window run that closed the
+database. A job can still be resubmitted by hand,
 the same Batch request again. Running the job records the job
 definition's image digest on the job row and beside it the instance
 type, read from the instance's metadata service when the attempt
@@ -555,11 +740,11 @@ image. Each simplification keeps the shape of the full stage.
 | Stage | Reads (named in `job_inputs`) | Writes (declared outputs) | Left out until breadth |
 |---|---|---|---|
 | `intake` | one L2 file under the run's source root, by the dataset's reader (SOC L2 or OpenUniverse ASDF, RimTimSim lite FITS); the science PSF of its filter and SCA | the gzipped 16-HDU FITS converted as `dev` converts it; `l2files`, and `exposures` when the job expects that key, with limiting magnitude, overlapping fields and sky indices computed | nothing for want of a PSF: every filter's is derived by `psf` |
-| `import` | stored products for one field: L2 files, difference images, PSFs, the reference and its mosaic catalog, the Gaia mirror's prefix; the cap on sources per image | copies of the image files (the mirror is named, not copied); `exposures`, `l2files`, `diffimages`, `psfs`, `refimages`, `refimcatalogs`, `catalogs` and `sources` (the brightest N per difference image by flux over its error), with limiting magnitude, overlapping fields and sky indices computed; the source system's ids kept; provenance marked unknown | other fields and epochs; recovering provenance |
-| `psf` | one L2 file's metadata and the CRDS ePSF reference it names (the dataset's overlay names it for RimTimSim; OpenUniverse's is drawn with galsim.roman) | the science and the reference PSF, one stamp twice; two `psfs` rows | a PSF per position on the detector; a reference PSF of the coadd's own |
-| `reference` | the field's `l2files` rows for one filter and SCA, before the run's reference bound when it has one | the awaicgen mosaic with its coverage and uncertainty maps and SExtractor catalog; `refimages`, `refimimages` (one row per coadded L2 row) and `refimcatalogs` | the Photutils catalog, so the grade's bits from it and the PSF |
-| `difference` | one epoch's `l2files` row, a `refimages` row with its mosaic catalog, and the science `psfs` row; the run's objects in the fields its sources fall in and their neighbours, read at execution and recorded | the published differencer's gzipped difference image (`[difference] diff_flavor`, shipped `sfft`), its uncertainty, the mask, both differencers' uncapped catalogs (SFFT's with `dev`'s sumrat, nneg and nbad) and the files `packet` reads beside the image, naive run only for its outcome bits; `diffimages` and the `sources` set, mapped exactly as the import maps `dev`'s, under `sfft` through `dev`'s prefilter; `objects` founded here and this epoch's `memberships` | real/bogus; `rubrat` |
-| `packet` | the epoch's source set, the science PSF, the dataset's Gaia mirror, the reference and its mosaic catalog; read at execution and recorded: the triggers' objects and official members, their exposures, the window's difference and science images, the official `forced` rows and the mirror's leaves and row groups under the chip's cone | `packets/<expid>-<sca>-<fid>.avro` at schema 00.07, the `packets.parquet` index, `forced.parquet`, `external.parquet`; as its last act, the set on the Kafka topic | NED, NED-LVS and solar-system matches |
+| `import` | stored products for one field: L2 files, difference images with SFFT's PSF-fit and SExtractor catalogs, PSFs, the reference and its mosaic catalog, the Gaia mirror's prefix; the cap on sources per image | copies of the image files (the mirror is named, not copied); `exposures`, `l2files`, `diffimages`, `psfs`, `refimages`, `refimcatalogs`, `catalogs`, `sources` (from both PSF-fit catalogs, the brightest N of each sign by flux over its error, every source at the shipped -1) and `xsources` (from both SExtractor catalogs, as `dev`'s loader reads them; {ref}`ruling <decision-import-both-signs>`), with limiting magnitude, overlapping fields and sky indices computed; the source system's ids kept; provenance marked unknown | other fields and epochs; recovering provenance |
+| `psf` | one L2 file's metadata and the CRDS ePSF reference it names (the dataset's overlay names it for RimTimSim; OpenUniverse's is drawn with galsim.roman) | the science PSF; one `psfs` row | a PSF per position on the detector |
+| `reference` | the field's `l2files` rows for one filter and SCA, before the run's reference bound when it has one; with `[reference.psfcat] enabled`, the `psfs` rows `[difference] reference_psf` calls for at its filter and scope SCA | the awaicgen mosaic with its coverage and uncertainty maps and SExtractor catalog; `refimages`, `refimimages` (one row per coadded L2 row) and `refimcatalogs`; with the catalog on, the Photutils PSF-fit catalog (`cattype` 2) and, under `"measured"`, the measured PSF's 18 `psfs` rows of set `refimage-<field>-<filter>`; a status 0 reference refuses its own binding | the Photutils catalog in the base settings, so there the grade's bits from it and the PSF |
+| `difference` | one epoch's `l2files` row, a `refimages` row with its mosaic catalog, the science `psfs` row and, when the run names a reference PSF set, that set's reference `psfs` row; the dataset's objects and xobjects of every run in the fields its sources fall in and their neighbours, read at execution and recorded | SFFT's gzipped positive difference image, the only one registered, its uncertainty, the mask, both differencers' uncapped catalogs (ZOGY's unless `run_zogy` is false; SFFT's with `dev`'s sumrat, nneg and nbad) and the files `packet` reads beside the image, naive run only for its outcome bits; `diffimages` and the `sources` set, mapped exactly as the import maps `dev`'s, through the run's `[difference.sources_database_prefilter]`; `xsources`, `dev`'s from both SExtractor catalogs, uncapped; `objects` founded here and this epoch's `memberships`; `xobjects` founded here and this epoch's `xmemberships`, from its `xsources`; the RuBR-AT score of both signs' PSF-fit catalogs and the xsources ({ref}`ruling <decision-reliability-scored>`) | nothing |
+| `packet` | the epoch's source set, the science PSF, the dataset's Gaia mirror, the reference and its mosaic catalog; read at execution and recorded: the triggers' xobjects and official xmembers (objects and members under `[packet] alert_catalog = "sources"`), their exposures, the window's difference and science images, the official `forced` rows and the mirror's leaves and row groups under the chip's cone | `packets/<expid>-<sca>-<fid>.avro` at schema 00.07, the `packets.parquet` index, `forced.parquet`, `external.parquet`; as its last act, the set on the Kafka topic | NED, NED-LVS and solar-system matches |
 | reader, outside the pipeline | a packet set's Avro and its official index and forced rows | a validation report | nothing |
 
 Every stage reads its inputs the same way whoever made them, so
@@ -574,12 +759,43 @@ science PSF and the Gaia mirror's prefix, registered as the dataset's
 `catalogs` row without a copy) and one job imports each epoch, because
 a source set's job binds one key. The kept sources are mapped onto the
 `sources` columns with the old load stage's join, and their HEALPix and
-tessellation columns are computed. A row's `filename` is the URL of the
+tessellation columns are computed. Both of SFFT's PSF-fit catalogs are
+read, the negative one's rows with `isdiffpos` false and numbered after
+the positive catalog's ids, and both of its SExtractor catalogs give the
+`xsources`, with the extra columns and rb scores `dev` wrote into them,
+as `dev`'s XSources loader reads them
+({ref}`ruling <decision-import-both-signs>`). Both signs' `sources` pass
+the run's `[difference.sources_database_prefilter]`, and the `xsources` its
+`[difference.xsources_database_prefilter]`, as the difference job's do
+({ref}`ruling <decision-sources-prefilter>`). A row's `filename` is the URL of the
 copy under the job's prefix; every file is reached through its row.
-A PSF's `psf` scope declares its kind; the stage reads the file's
-`PSFKIND` (`dev` writes `sciimage_psf` and `refimage_psf`) and fails
-before any manifest if it names the other kind. A file with no keyword
-imports under the declared kind, and the manifest says so.
+A PSF's `psf` scope declares its kind, and the kind comes from that call
+only: one file may be imported as more than one kind, so the file's
+`PSFKIND` (`dev` writes `sciimage_psf` and `refimage_psf`) is recorded in
+the manifest as it was and never checked
+({ref}`ruling <decision-reference-psf-fallback>`). A single file's SCA is
+its `SCA` card, else its `DETECTOR` card (`WFI08` is 8), the only one
+commissioning's `phavg` science PSFs carry; flight's science PSF is that
+library, imported one file at a time, until CRDS delivers flight ePSFs
+(Ben, 2026-11-14 06:58 UTC). A `psf` scope may also name
+the same filter and SCA's oversampled stamp (`"oversampled": "<path>"`,
+commissioning's `epsf_os3_<filter>_scaNN.fits`, with the precomputed set
+it comes from as `"psf_set"`); the stage checks its
+`FILTER` and SCA against the science PSF's and that its `OVERSAMP` card
+is above 1, and copies it under the same prefix as
+`<science PSF stem>_oversampled.fits`, where the PSF fits find it under
+`[psf] fit_model = "oversampled"`. It has no row of its own; the
+manifest records its URL, checksum, oversampling and `psf_set`
+({ref}`ruling <decision-flight-psf-fit-oversampled>`).
+A reference PSF set
+is imported whole in one job, which `scripts/import_psf_set.py` plans
+from the set's directory: each file's filter, and its SCA when the name
+has one, come from its name (`refimage_psf_fid<N>[_sca<NN>].fits`), a
+per-filter file is copied once and gives 18 rows, one per SCA, and the
+job's expects are its rows one to one, so the set becomes official in one
+change group. A key already bound is skipped unless `--force`, whose
+group replaces the old bindings and which `official undo` reverts
+({ref}`ruling <decision-reference-psf-precomputed>`).
 
 ### intake
 
@@ -594,29 +810,31 @@ so a run that starts from intake owns its data from the first stage.
 
 The [psf](psf) page states `psf`: its scope (one file of the filter and
 SCA it serves), the ePSF reference fetched by the name the file
-carries, the fixed reduction to a 61-pixel stamp, the two `psfs` rows
-it declares, and the `EPSFREF` keyword the intake checks against each
+carries, the fixed reduction to a 61-pixel stamp, the science `psfs`
+row it declares, and the `EPSFREF` keyword the intake checks against each
 file's own reference. An OpenUniverse file names no ePSF reference, so
 for `[intake] reader = "openuniverse"` the stage draws the stamp with
 galsim.roman, the simulation's own model ([datasets](datasets)). A
 RimTimSim file names none either, so for `[intake] reader = "rimtimsim"`
 the stage reduces the CRDS reference the dataset's `[psf.epsf]` names
 for the filter. The loop submits one for each filter and SCA that
-lacks its PSFs, so a dataset needs no PSF imported.
+lacks its science PSF, so a dataset needs no science PSF imported; a
+reference PSF set, which a run may name, is always imported.
 
 ### reference and difference
 
 The [reference](reference) page states `reference`: its scope (field,
-filter and SCA), the `l2files` rows it coadds in `dev`'s order, the
-three tables it declares with the `rfid` it draws, and its settings.
+filter and SCA), the `l2files` rows it coadds in `dev`'s order, the PSF
+its Photutils catalog uses when the run turns the catalog on, the tables
+it declares with the `rfid` it draws, its grade, a status 0 reference
+published but not made official, and its settings.
 The [difference](difference) page states `difference`: its scope (one
-epoch's key), its four inputs (the L2 row, a reference, and one PSF of
-each kind), the image and source set of the differencer
-`[difference] diff_flavor` names (shipped `sfft`) with the `pid` it
-draws, the files it publishes and why each is kept, and its settings.
-A run has one published differencer, so only its image is a row; the
-other's PSF-fit catalogs are uploaded as diagnostics, and its images and
-the naive files are not uploaded at all.
+epoch's key), its inputs (the L2 row, a reference, the science PSF and,
+when the run names a reference PSF set, that set's reference PSF), SFFT's positive difference image and source set with the
+`pid` it draws, the files it publishes and why each is kept, and its
+settings. Only SFFT's image is a row ({ref}`ruling <decision-sfft-only-registered>`); ZOGY's PSF-fit catalogs are
+uploaded as diagnostics, and its images and the naive files are not
+uploaded at all.
 
 ### Association
 
@@ -642,12 +860,21 @@ reconcile is rebased to the surviving object's origin.
 ### packet
 
 `packet` is a port of `dev`'s alerts package at schema 00.07, one job
-per official source set, in any order. Every source the run's
+per official source set, in any order. It reads the catalog
+`[packet] alert_catalog` names: `"xsources"` (shipped) reads the set's
+`xsources` and the `xobjects` and `xmemberships`, `"sources"` the
+`sources`, `objects` and `memberships`
+({ref}`ruling <decision-packets-from-xsources>`). The rest of this
+section states the `"sources"` reading; under `"xsources"` read
+xsource, xobject and xmembership for source, object and membership,
+with the `diaSource` mapping the ruling gives. Every source the run's
 `[associate]` table accepts that is a member of an object triggers a
 packet, and under association by the source's field every accepted
 source is a member, so every accepted detection is alertable wherever
 it falls on its image; a source in several objects takes the lowest object id, as
-`dev` does, and `dev`'s cap per chip is not carried. Each packet
+`dev` does. `[packet] max_alerts` (2000, `dev`'s per-chip cap; -1 keeps
+every trigger) keeps the triggers of highest |S/N| (`dev` ranks by the signed S/N)
+and drops the rest before their objects' history is read. Each packet
 carries the best information at the time it is made
 ({ref}`ruling <decision-association-in-difference>`), what the job
 read as it ran and recorded:
@@ -655,8 +882,10 @@ read as it ran and recorded:
 - `diaSource` from the source row and its exposure's official
   `exposures` row (exposure time, the Roman observation identifiers) and
   the program's `surveys` row (`survey`, null when the program has none);
-  `reliability`, `reliabilityThreshold` and `reliabilityVersion` null
-  ({ref}`ruling <decision-reliability-null>`);
+  `reliability` from the source's real/bogus score, and on a scored
+  trigger `reliabilityThreshold` (0.5134) and `reliabilityVersion`; all
+  three are null on an unscored source
+  ({ref}`ruling <decision-reliability-scored>`);
 - `prvDiaSources`, the object's official members at the read, with
   `mjdobs` before the trigger and within the history window, so a late
   epoch appears in packets issued after it arrives and never in those
@@ -688,9 +917,7 @@ measured. No set ships with null cutouts or null reference matches.
 
 `ssMatches`, `nedMatches` and `lvsMatches` are null: in the schema's
 contract null means the match did not run, and these are deferred. The
-difference image is measured with its own PSF and uncertainty map,
-where `dev` measures the SFFT difference image whatever the named
-flavour.
+difference image is measured with its own PSF and uncertainty map.
 
 ### The reader
 
@@ -761,7 +988,10 @@ opens one database connection and one producer and takes its sets one
 at a time, each flushed within 120 s; a set with a failed
 acknowledgement stays unstamped and the verb exits 70 naming it, and a
 flush that does not finish in time leaves its set and every later one
-unstamped and stops the call. A crash between the last acknowledgement
+unstamped and stops the call. Each set's Avro packet file, downloaded
+from the outbox, is removed from the call's download cache once read, so a
+long-running loop's disk does not grow with the sets it sweeps; a set
+sent again is downloaded again. A crash between the last acknowledgement
 and the stamp offers the set again, so a consumer may see a packet
 twice; replay is allowed. A job killed between its database publish and
 its send, proven on a live run, is sent by the next pass. A set that
@@ -793,15 +1023,18 @@ a run whose messages have aged out fails it as never read.
 
 The run's body is `rapidpipe/settings/foundation-thin.toml`, one table
 per stage, with `dev`'s values where `dev` hard-codes them: the import
-cap `max_sources` (500); `associate.match_radius` (1.528e-05 degrees),
-`source_flags` (0) and `min_snr` (5); `packet.stamp_half_width` (64),
+cap `max_sources` (-1, no cap, as `dev`; a non-negative value caps each sign, 0 keeping none); `associate.match_radius` (1.528e-05 degrees),
+`source_flags` (0) and `xsource_flags` (0), with `min_snr` (5), the
+rebuild's own S/N cut on the sources associated, which `dev` does not make; `packet.stamp_half_width` (64),
 `prv_window_days` (365.25), `forced_window_days` (30),
 `gaia_radius_arcsec` (1) with `gaia_max_matches` (3), and
-`refcat_radius_arcsec` (5) with `refcat_max_matches` (3). `[reference]`
+`refcat_radius_arcsec` (5) with `refcat_max_matches` (3). `[packet]` adds
+`max_alerts` (2000, `dev`'s cap per chip) and `alert_catalog`
+(`"xsources"`). `[reference]`
 and `[difference]` carry `dev`'s ini sections as subtables, one per
 section, with `dev`'s values (`min_frames` 2 and `max_frames` 25 among
-them); `[difference]` adds `max_sources` (500) with the import's
-meaning, and `[difference.statistics] clip_correction_seed` (0) makes
+them); `[difference]` adds `max_sources` (-1, no cap, as `dev`; a
+non-negative value caps each sign, 0 keeping none), `skip_loading_sources_records` (false; see `xsources` below), splits `dev`'s one `[DATABASE_PREFILTER]` into `[difference.sources_database_prefilter]` and `[difference.xsources_database_prefilter]` ({ref}`ruling <decision-sources-prefilter>`), and `[difference.statistics] clip_correction_seed` (0) makes
 the stage's output the same on the same inputs. The paths in those tables are the pipeline image's; a run
 outside the image overrides them in its own body. Data locations are
 never in the shipped file: the import's source directory is its job's
@@ -816,6 +1049,9 @@ difference job reads. `[reference.selection]
 before_mjd`, the reference bound, is documented in the shipped file and
 absent there: a run sets it in its overlay, and a run without it
 coadds every epoch of a field ([loop](loop), the reference bound).
+`[reference.selection] selection_type` is `"nframes"`, `dev`'s rule; a
+dataset that sets `"coverage"` (flight) chooses a reference's frames
+by their coverage of it ([reference](reference), Settings).
 
 ## The queries
 
@@ -878,6 +1114,10 @@ copy of the old schema's rows and has no fence on the pooler around it;
 the rollback is the previous schema in git. The standing backups above
 are not part of the step. The check that the pipeline's own path
 works is `rapidpipe run show 1` exiting 64, "run 1 does not exist".
+Since 2026-11-20 a schema change reaches the live `public` by an
+additive dated file instead, with its rows kept ({ref}`ruling
+<decision-additive-dated-files>`); the recreate above is how `public`
+was first built and last rebuilt (2026-11-14).
 
 **The inputs.** The field's files are copied into the inputs bucket
 under `foundation/`. That bucket is write-once: its policy refuses an
@@ -903,7 +1143,7 @@ exposures, L2 files, PSFs and Gaia copy stay on the baseline's jobs.
 The undo of that group restores every official view, and every table's
 row count is unchanged except `official`'s, so nothing is deleted.
 
-**Uncapped.** The same chain at `max_sources = 0`, against the same
+**Uncapped.** The same chain at `max_sources = 0` (then the no-cap value; it is -1 now), against the same
 reference, measured per stage, then its own change group and undo.
 
 **The night.** The sixth part takes one field's whole simulated night,
@@ -1681,9 +1921,12 @@ cold queue.
   set sent twice reaches the topic twice.
 - The Spot interruption warning's capture, which waits on a logs
   resource policy, and what a reclaim costs, since none has been seen.
-- Cross-band association. Each filter is a dataset of its own, so a
-  source seen in two filters is two objects. Whether an object is per
-  band or across bands is open, and with it forced photometry in the
+- Cross-band association. An object carries no filter, and a
+  difference job matches its dataset's objects in its fields whatever
+  their filter, so within one dataset a source seen in two filters is
+  one object; the breadth runs, which gave each HLWAS filter a dataset
+  of its own, hold it as two. Whether an object should be per band or
+  across bands is open, and with it forced photometry in the
   other bands at a source's position.
 - The cause of the bright-star residual (about 20 per epoch above S/N
   20 on SCA 8, two to three times that on SCAs 4 and 5), now flagged
@@ -1695,22 +1938,20 @@ cold queue.
   own exposure time, or is differenced at all, is open.
 - Completeness on real hosts and light curves past AB 25. The
   OpenUniverse TDS chain runs end to end and its transients are
-  detected at 1.0 to AB 24 and 0.5 at 25, but every difference fills
-  the rebuild's cap of 500 sources (`[difference] max_sources`), so the
-  cap ends the count
-  ([datasets](datasets)).
+  detected at 1.0 to AB 24 and 0.5 at 25, but every difference filled
+  the cap of 500 sources then in force (`[difference] max_sources`), so
+  the cap ended the count ([datasets](datasets)); the cap is now off
+  (`max_sources = -1`), and the count past it is unmeasured.
 - GBTDS's core-and-ring residual with the science PSF on both images,
   346 to 418 per epoch above S/N 20.
-- Whether the published differencer returns to SFFT: with `dev`'s
-  prefilter under HLWAS's OpenUniverse block it detects 530 of 600
-  injected against ZOGY's 542 at half the false positives; and whether
-  the naive subtraction keeps running now that it makes no PSF-fit
-  catalog ([difference](difference)).
+- Whether the naive subtraction keeps running now that it makes no
+  PSF-fit catalog ([difference](difference)); `naive_diffimage_flag =
+  false` skips it.
 - Packets after a replacement stay as published with the old
   detections in their history; whether a loop should ever rebuild
   them is open. A campaign reruns from the replaced epoch.
 - Packet counts per chip in a dense field: GBTDS's 9,000 candidates
-  per epoch kept 500 sources and 169 to 173 packets.
+  per epoch kept 500 sources (the cap then in force) and 169 to 173 packets.
 - The meaning of `nDiaSources` in the 00.07 schema's own documentation,
   which is `dev`'s; changing it is a schema change for the team.
 - `packet.edge_pixels` is in the thin run's settings and read by no
