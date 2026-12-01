@@ -27,6 +27,7 @@ site is being built up section by section.
 :hidden:
 
 system/index
+reference/index
 project/index
 log/index
 ```

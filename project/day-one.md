@@ -48,6 +48,14 @@ cd rapid
 git config core.hooksPath .githooks     # the public-safety check, before your first push
 ```
 
+A blobless clone downloads the full commit history but fetches the
+contents of past versions of a file only when a command needs them, so
+it is faster to make:
+
+```sh
+git clone --filter=blob:none -b rebuild git@github.com:Caltech-IPAC/rapid.git
+```
+
 ## One epoch on your workstation
 
 Run this on your workstation, the Personal EC2 from Setup above, not on a
