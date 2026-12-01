@@ -1,9 +1,10 @@
 # Why the rebuild
 
-The rebuild is `dev`'s science on a new operating foundation. The
+The rebuild is `dev`'s science on a new operating foundation, on the
+pipeline repository's `rebuild` branch, which becomes `main`. The
 reference and difference stages carry the algorithms in `dev`'s order:
-awaicgen and SExtractor build and catalog the reference; ZOGY and SFFT
-make the differences. The shipped settings carry `dev`'s defaults, with
+awaicgen and SExtractor build and catalog the reference; SFFT makes the
+published difference, with ZOGY's kept as a diagnostic. The shipped settings carry `dev`'s defaults, with
 measured changes recorded in dataset overlays. The socsims comparison
 reproduces a team member's test window file for file, with close SFFT
 SExtractor counts. What changes around that science is the record of
@@ -60,8 +61,8 @@ In `dev` terms, `ProcReqs` and `reqid` map to the run; the product's
 `version` maps to its producing job. The run's revision and settings,
 the stage and the image digest carry the information associated with
 `ppid`, `pipelines` and `swversions`. The exposure, SCA and
-filter remain scientific keys, with dataset included so simulations
-and their source-injected variants have separate selections in the
+filter remain scientific keys, with the dataset, a name the `datasets` table registers, included so
+simulations and their source-injected variants have separate selections in the
 same database.
 
 Inputs are chosen at job launch and recorded by producing job. A stage
@@ -72,6 +73,9 @@ and record exactly which sets they read. The record can answer which
 reference made a difference and which histories a packet contains.
 Comparison across runs uses source memberships, since object identities
 can depend on the order in which epochs arrive.
+A difference job matches its sources against the objects of every run
+of its dataset, so a second run of a dataset joins the objects the first
+founded and founds new ones only where nothing matches.
 
 ## Publishing makes a complete result visible
 
@@ -172,7 +176,7 @@ job record keeps the failure code and reason for diagnosis.
 The fleet remains AWS Batch on SMDC, with PostgreSQL and spatial SQL
 behind the catalog. The official views preserve access to the q3c and
 GIN indexes used by the team's query shapes. At the initial measured
-database size of 239 MB, all 23 statements in `database/queries.sql`
+database size of 239 MB, all 23 statements then in `database/queries.sql`
 ran under 30 ms. Stage-specific
 memory requests let Batch place small jobs alongside difference jobs,
 and the recorded instance type makes execution comparisons possible.
@@ -200,16 +204,17 @@ products for investigation and keep out-of-bounds sets off the stream.
 `dev` brings the team's daily operating experience. Applying that
 experience to the rebuild means inspecting the residuals, choosing
 production bounds and comparing the science on commissioning data.
-The [flight-data sample](../system/datasets.md#flight-data-program-1049)
+The [flight-data sample](../system/datasets.md#flight-data)
 already runs through the chain with DQ masking; the broader
 commissioning comparison and the move of the flight stream remain team
-work. The mask derives from commissioning's rule, with the measured
-SATURATED-bit exception recorded in [measurements](../system/measurements.md#the-dq-mask-at-intake).
+work. The mask is commissioning's rule; the measured SATURATED-bit
+exception, recorded in [measurements](../system/measurements.md#the-dq-mask-at-intake),
+is the simulations'.
 
 Real/bogus work also has a starting point: the
 {ref}`scoring ruling <decision-reliability-scored>`
 records the port of `dev`'s RuBR-AT model for SFFT, with scores carried
-to packets and no selection cut on the score. Team validation and the
+to packets and, as in `dev`, sources scored at or below zero not loaded. Team validation and the
 choice of scoring cuts remain part of adopting it; ZOGY remains
 unscored because the model is SFFT-trained. The
 [migration questions](../system/migration.md#questions-for-the-teams-first-week)
