@@ -352,13 +352,17 @@ independent draws, the `src_id` prefixed by the filter's number, 62 to 184),
 from flight's source root:
 
     python scripts/inject_dataset.py --source-root s3://<inputs>/flight/ --filter H158 \
-        --scas 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18 --pointings all --bound-mjd 61318.0 \
+        --scas 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18 --pointings all --programs 1062 --bound-mjd 61318.0 \
         --dest s3://<inputs>/flight-1062-inj1/ --dataset flight-1062-inj1 \
         --truth DIR/truth-flight-1062-inj1-H158.parquet --catalog cat1062_v2_H158.parquet \
         --epsf-library s3://<library>/FILTER/epsf_os3_FILTER_scaSCAID.fits
 
-and the run reads `flight-1062-inj1/l2/` under `flight.toml` with the same
-bound. The uninjected program, the same selection and bound, is its
+`--programs 1062` keeps the selection to this program: `flight/` also
+holds 1049's files and other programs' in the same filters, and each
+selected file without a catalog source on it would otherwise be copied under
+`l2/` unchanged, into a dataset that cannot then be cleaned of them. The
+dry run lists 228 files per filter (140 and 88). The run reads
+`flight-1062-inj1/l2/` under `flight.toml` with the same bound. The uninjected program, the same selection and bound, is its
 control.
 
 ## RimTimSim, 2026-06-22
