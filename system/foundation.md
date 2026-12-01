@@ -4,7 +4,7 @@
 
 This page states how RAPID records what it made and which of it is
 official, and the narrow chain of stages built on that record, from
-stored images to alert packets. It is the design the `rebuild` branch
+stored images to alert packets. It is the design the `main` branch
 of the pipeline repository implements: `database/schema.sql`, the
 package `rapidpipe.foundation`, the stages `intake`, `import`, `psf`,
 `reference`, `difference` and `packet`, the loop, the quality gate, the
@@ -12,7 +12,7 @@ Kafka publication, the reader `scripts/read_packets.py`, the run
 validation `scripts/validate_run.py`, the check script
 `scripts/check_run.sh` and the queries in `database/queries.sql`.
 The schema's entity diagram,
-[`database/schema.svg`](https://github.com/Caltech-IPAC/rapid/blob/rebuild/database/schema.svg),
+[`database/schema.svg`](https://github.com/Caltech-IPAC/rapid/blob/main/database/schema.svg),
 is drawn from `schema.sql` by `scripts/schema_diagram.py`.
 The [stage contract](stage-contract) page states what a stage is under
 it, and the [decisions](decisions) page records the rulings it rests

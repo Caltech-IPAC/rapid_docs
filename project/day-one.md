@@ -7,7 +7,7 @@ them. Three repositories are involved:
 
 | Repository | Holds | Visibility |
 |---|---|---|
-| [Caltech-IPAC/rapid](https://github.com/Caltech-IPAC/rapid/tree/rebuild) | the pipeline, on branch `rebuild` | public |
+| [Caltech-IPAC/rapid](https://github.com/Caltech-IPAC/rapid) | the pipeline, on branch `main` | public |
 | [Caltech-IPAC/rapid_docs](https://github.com/Caltech-IPAC/rapid_docs) | this site | public |
 | `IPAC-SW/rapid_systems` | the SMDC infrastructure, the `rapid` command and the team's access files | private, in the IPAC-SW organization |
 
@@ -38,12 +38,11 @@ runbook's `$PY` is its `python3`.
 
 ## The pipeline checkout
 
-The pipeline's default branch is `dev`, the pre-rebuild pipeline. The
-rebuild and its quickstart exist only on `rebuild`, so clone that branch
-by name:
+The pipeline's default branch is `main`; `dev` and `commissioning` hold
+the pre-rebuild pipeline and are frozen. Clone the default branch:
 
 ```sh
-git clone -b rebuild git@github.com:Caltech-IPAC/rapid.git
+git clone git@github.com:Caltech-IPAC/rapid.git
 cd rapid
 git config core.hooksPath .githooks     # the public-safety check, before your first push
 ```
@@ -53,7 +52,7 @@ contents of past versions of a file only when a command needs them, so
 it is faster to make:
 
 ```sh
-git clone --filter=blob:none -b rebuild git@github.com:Caltech-IPAC/rapid.git
+git clone --filter=blob:none git@github.com:Caltech-IPAC/rapid.git
 ```
 
 ## One epoch on your workstation
@@ -63,7 +62,7 @@ laptop: the image pull below is granted to RAPID hosts through their
 instance roles.
 
 The README's
-[Getting started](https://github.com/Caltech-IPAC/rapid/blob/rebuild/README.md)
+[Getting started](https://github.com/Caltech-IPAC/rapid/blob/main/README.md)
 takes one HLWAS epoch through every stage, inside the pipeline image,
 against a throwaway PostgreSQL 18. It takes about five minutes and needs
 16 GB of memory. It needs two inputs, and the README says how to get
@@ -80,9 +79,9 @@ each one:
 
 ## Your first pull request
 
-[Contributing to the pipeline](https://github.com/Caltech-IPAC/rapid/blob/rebuild/CONTRIBUTING.md)
-holds the rule. Branch from `rebuild`, open the pull request to
-`rebuild`, and merge once CI is green. A pull request names the page on
+[Contributing to the pipeline](https://github.com/Caltech-IPAC/rapid/blob/main/CONTRIBUTING.md)
+holds the rule. Branch from `main`, open the pull request to
+`main`, and merge once CI is green. A pull request names the page on
 this site that it implements or corrects, and a page is corrected before
 the code that disagrees with it. One review by a named maintainer will
 be required once the team names one; until then, green CI and the
@@ -93,9 +92,9 @@ doc-first rule are the gate. Changes to this site follow
 
 The loop page's [Starting a night](../system/loop.md#starting-a-night)
 is the recipe. A night runs against the team's database and the Batch
-queue, from a checkout of `rebuild` on a RAPID host. The runbook's
+queue, from a checkout of `main` on a RAPID host. The runbook's
 Current procedure, in the pipeline repository's
-[`docs/foundation-smdc-step.md`](https://github.com/Caltech-IPAC/rapid/blob/rebuild/docs/foundation-smdc-step.md),
+[`docs/foundation-smdc-step.md`](https://github.com/Caltech-IPAC/rapid/blob/main/docs/foundation-smdc-step.md),
 holds the environment and the checks.
 
 ## What needs Project-Admin today

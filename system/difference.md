@@ -14,7 +14,7 @@ the naive subtraction runs as `dev` runs it but makes no PSF-fit catalog
 `pipeline/awsBatchSubmitJobs_runSingleSciencePipeline.py`, refreshed to
 `dev` at d6aac515, under the foundation's `run(job)` contract:
 `rapidpipe/stages/difference.py` and `rapidpipe/science/difference/` on
-the pipeline repository's `rebuild` branch. The [foundation](foundation)
+the pipeline repository's `main` branch. The [foundation](foundation)
 page states the records it works within, and the
 [stage contract](stage-contract) page what a stage is.
 

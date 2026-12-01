@@ -13,7 +13,7 @@ the calibration's PSF and what flight data will carry
 ({ref}`ruling <decision-psf-from-epsf>`); a simulation's rendering PSF
 is not a product. The reduction from the ePSF to a pipeline PSF is new
 science with no `dev` original. The stage is `rapidpipe/stages/psf.py`
-on the pipeline repository's `rebuild` branch. The
+on the pipeline repository's `main` branch. The
 [foundation](foundation) page states the records it works within, the
 [stage contract](stage-contract) page what a stage is, and the
 [loop](loop) page when a job of it is submitted.

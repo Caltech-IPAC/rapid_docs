@@ -4,7 +4,7 @@
 
 This page is for a team member who knows `dev` and reads notes, scripts
 or queries written against it. It says where each thing they used went
-on `rebuild`, why where a page records the reason, and what has no
+on `main`, why where a page records the reason, and what has no
 counterpart. The [foundation](foundation) page states the design these
 rows summarise; this page states no rule of its own.
 
@@ -105,12 +105,12 @@ page or ruling states why.
 | exit codes 64 and above are errors | `rapidpipe/exitcodes.py`: 0, 1, 2, 64, 65, 69, 70, 75; a tool's nonzero exit fails the job with 70; a transient failure exits 75; `loop` exits 1 for a failed or refused job and 64 when its first pass admits nothing | changed | {ref}`a tool's nonzero exit fails the job <decision-tool-exit-checked>`; [stage contract](stage-contract.md#exit-codes) |
 | per-stage `.out` log files in `/work` | one `rapidpipe.log` line shape to stderr, in UTC, which Batch sends to CloudWatch | changed | no recorded reason; [observability](observability.md#the-line) |
 | test entries per date (`dev/*_tests.rst`) | `tests/unit`, `tests/db`, `tests/cli`; `scripts/validate_run.py` and `scripts/check_run.sh` per run | changed | no recorded reason |
-| branch from `dev`, pull request to `dev` | branch from `rebuild`, pull request to `rebuild`, green CI; a `ported-from:` pin on every ported module, and `scripts/science-drift.sh` listing unported `dev` commits | changed | {ref}`the dev-to-rebuild science flow <decision-science-flow>` |
+| branch from `dev`, pull request to `dev` | branch from `main`, pull request to `main`, green CI; a `ported-from:` pin on every ported module, and `scripts/science-drift.sh` listing unported `dev` commits | changed | {ref}`the dev-to-rebuild science flow <decision-science-flow>` |
 
 ## What has no counterpart
 
 The rebuild does none of the following. Each is a thing `dev` does
-that no stage, script or table on `rebuild` does today.
+that no stage, script or table on `main` does today.
 
 | `dev` | What it did | Why the rebuild does not |
 |---|---|---|
@@ -122,12 +122,12 @@ that no stage, script or table on `rebuild` does today.
 
 ## Schema
 
-Every product table on `rebuild` adds `job` and `dataset`; the rows
+Every product table on `main` adds `job` and `dataset`; the rows
 below do not repeat them. `dev`'s side is `rapidOpsTables.sql`,
 `rapidOpsSourcesTable.sql`, its migrations and the tables its scripts
-create per field; `rebuild`'s is `database/schema.sql` and the dated
+create per field; `main`'s is `database/schema.sql` and the dated
 files beside it. Where `dev` applies its migrations by hand as the
-database owner, a dated file on `rebuild` is applied by whoever merges
+database owner, a dated file on `main` is applied by whoever merges
 the pull request that adds it, from their own workstation, in one
 command in a rapid_systems checkout:
 `cloudformation/apply-dated-sql.sh <path to the dated file>`. It runs

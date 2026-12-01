@@ -9,7 +9,7 @@ publisher. It runs `dev`'s reference
 pipeline (`ppid` 12, `pipeline/referenceImageSubs.py`) in `dev`'s order
 under the foundation's `run(job)` contract: `rapidpipe/stages/reference.py`
 and `rapidpipe/science/reference/` on the pipeline repository's
-`rebuild` branch. The [foundation](foundation) page states the records
+`main` branch. The [foundation](foundation) page states the records
 it works within, and the [stage contract](stage-contract) page what a
 stage is.
 
