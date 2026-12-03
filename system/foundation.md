@@ -951,8 +951,9 @@ and mask, constant across its epochs) to 1.0, offset at most 0.123 px.
 The one recorded coverage failure, run 72's SCA 9 (its reference from
 another SCA's frames, 0.704), is held on the replay of every recorded
 set, and nothing healthy is. A held set is neither sent nor stamped, its reason
-names the metric and the value, and each loop pass reports the run's
-held sets as `held_sets`. Nothing is deleted, and there is no verb
+names the metric and the value, and `rapidpipe publish` reports the
+sets it found held as `held` (a `--local` loop pass reports them as
+`held_sets`). Nothing is deleted, and there is no verb
 that releases a held set. Every official set of the
 fixes' seven runs, 55 of them, was sent at these values; the footprint
 runs held one in 162 (ring fraction +0.016), and the 18 SCAs of one
@@ -965,13 +966,16 @@ The packet job sends its own set as its last act, once its publisher
 has loaded and bound it. `rapidpipe.foundation.publish_kafka.deliver`
 is the one send boundary: the gate answers first, and a held set goes
 nowhere. Otherwise one message per packet goes to the topic, keyed by
-the run's dataset, so a dataset's packets share a partition and keep
-their order, with the set and the source id in the `rapid-set` and
-`rapid-sid` headers. The value is a one-record Avro container, the
+the packet set's job id, so a set's packets share a partition and keep
+their order while a run's sets spread over the topic's partitions, with
+the set and the source id in the `rapid-set` and `rapid-sid` headers.
+(Until 2026-12-03 the key was the run's dataset; a run then filled one
+partition and loaded one broker's leader.) The value is a one-record Avro container, the
 set's container header with the packet's own block, so each message
 decodes on its own and carries its schema. There is no schema
 registry. The producer waits for every acknowledgement from all in-sync
-replicas, flushes once, and stamps the set's job with the time, the
+replicas, up to half an hour because packet jobs end in bursts that the
+brokers take minutes to drain, flushes once, and stamps the set's job with the time, the
 partition and the first and last offsets
 (`jobs.kafka_published_at`, `kafka_partition`, `kafka_first_offset`,
 `kafka_last_offset`). The producer is idempotent, so the broker drops
@@ -979,22 +983,25 @@ a retried batch's duplicate within one send; a set sent again (a rerun,
 the sweep) is a replay consumers tolerate, and nothing here is
 exactly-once.
 
-`rapidpipe publish --run <id>`, and the loop's publish in each pass,
-is the recovery sweep and the verb that publishes again: it takes every
-official, unstamped set whose job ended more than 300 s ago, through
-the same boundary. A set inside that window is its container's to send,
-is reported as `sets_waiting`, and holds the loop's drain. One call
+`rapidpipe publish --run <id>` is the recovery sweep and the verb that
+publishes again: it takes every official, unstamped set whose job ended
+more than about an hour ago, through the same boundary. A set inside
+that window is its container's to send and is reported as `waiting`.
+The loop does not sweep and does not wait for a send: a pass that sent
+sets one at a time held submission behind them (2026-12-03), so the
+sweep is run beside a loop, as its own process, by whatever starts the
+loop. One call
 opens one database connection and one producer and takes its sets one
-at a time, each flushed within 120 s; a set with a failed
+at a time, each flushed within half an hour; a set with a failed
 acknowledgement stays unstamped and the verb exits 70 naming it, and a
 flush that does not finish in time leaves its set and every later one
 unstamped and stops the call. Each set's Avro packet file, downloaded
 from the outbox, is removed from the call's download cache once read, so a
-long-running loop's disk does not grow with the sets it sweeps; a set
+long-running sweep's disk does not grow with the sets it sends; a set
 sent again is downloaded again. A crash between the last acknowledgement
 and the stamp offers the set again, so a consumer may see a packet
 twice; replay is allowed. A job killed between its database publish and
-its send, proven on a live run, is sent by the next pass. A set that
+its send, proven on a live run, is sent by the next sweep. A set that
 loses its binding before it is stamped is not offered.
 
 The cluster's bootstrap servers, the topic and the largest request the
