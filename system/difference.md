@@ -298,8 +298,12 @@ is `""` for none, and the S/N one ships `""`: `dev` makes no S/N cut on
 its sources and what one costs in recovered transients is unmeasured
 ({ref}`ruling <decision-sources-prefilter>`). The metrics' `n_candidates` counts after the cut. The quality
 metrics (`n_candidates`, `n_sources`, `n_sources_snr_gt20` and the rest)
-are the positive sources', so the gate reads what it read before;
-`n_candidates_negative` and `n_sources_negative` count the negatives.
+are the positive sources'; `n_candidates_negative` and
+`n_sources_negative` count the negatives. The gate's count is the
+xsources': `n_xsources_read_positive`, the positive SExtractor catalog's
+rows before the edge cut and the prefilter, and `n_xsources_snr_gt20`, its
+kept xsources above PSF-fit S/N 20
+({ref}`ruling <decision-gate-xsources-fraction>`).
 
 The stage draws `pid` from the `diffimages` identity sequence while it
 reads its inputs, so the source rows carry it. Only SFFT's positive
@@ -512,7 +516,9 @@ SFFT's positive PSF-fit catalogs are now 71% of that job.
   is not measured on any dataset the rebuild runs; the other datasets'
   blocks are unchecked for the same effect. Under the shipped block
   `n_sources_snr_gt20` sits at the cap on every epoch, so the gate's
-  count check cannot see such an SFFT epoch off-scale.
+  count check could not see such an SFFT epoch off-scale while it read
+  that count (it reads the xsources' since
+  {ref}`the xsources fraction <decision-gate-xsources-fraction>`).
 - Whether the naive subtraction keeps running now that its PSF-fit
   catalogs, and so its two catalog-outcome bits, are gone; its image
   and SExtractor catalogs remain, and turning it off is a settings

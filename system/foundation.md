@@ -933,18 +933,27 @@ and names the job's recorded inputs.
 ### The quality gate
 
 The gate decides whether an official packet set goes to the topic.
-`rapidpipe.foundation.gate.decide` is one query over `job_metrics`: it
-holds the set when its difference job's `usable_fraction` is below
-`usable_fraction_min` (lost sky), or its registration offset
-`hypot(registration_dx_px, registration_dy_px)` is above
-`registration_max_px`, or its `n_sources_snr_gt20` is above
-`snr_gt20_factor` times the run's median, or `|core_fraction|` is above
+`rapidpipe.foundation.gate.decide` reads the `job_metrics` of the set's
+own difference job and no other: it holds the set when that job's
+`usable_fraction` is below `usable_fraction_min` (lost sky), or its
+registration offset `hypot(registration_dx_px, registration_dy_px)` is
+above `registration_max_px`, or its `n_xsources_snr_gt20` (the kept
+positive xsources above PSF-fit S/N 20) is above `snr_gt20_fraction_max`
+times its `n_xsources_read_positive` (the positive SExtractor catalog's
+rows before the edge cut and the prefilter) when that catalog read at
+least `snr_gt20_min_read` rows, or `|core_fraction|` is above
 `core_fraction_max_abs`, or `|ring_fraction|` above
-`ring_fraction_max_abs`, once the run has `min_epochs` published
-differences; otherwise it sends. A metric the job could not compute
-holds nothing. The run's `[gate]` table holds 3.0, 0.025, 0.015 and 5,
-the healthy ranges the fixes measured across seven filters: the worst
-epoch's count was 2.6 times its run's median, the worst core 0.022;
+`ring_fraction_max_abs`; otherwise it sends. Every check applies from a
+run's first difference ({ref}`ruling <decision-gate-xsources-fraction>`;
+until 2026-12-04 the count was `n_sources_snr_gt20`, the PSF-fit
+sources', against 3.0 times the run's median, and nothing was held before
+the run had five published differences). A metric the job could not
+compute holds nothing. The run's `[gate]` table holds 0.32, above the
+0.288 that 3,794 recorded differences reach but for two epochs with 13
+and 33 times their run's bright count, and 100, the ruling's value;
+0.025 and 0.015,
+the healthy ranges the fixes measured across seven filters, the worst
+core 0.022;
 and 0.9 and 0.25 px (rapid PR 426), read on every recorded difference
 job: usable fraction healthy from 0.9385 (an SCA's reference coverage
 and mask, constant across its epochs) to 1.0, offset at most 0.123 px.
