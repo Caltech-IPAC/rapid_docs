@@ -49,6 +49,22 @@ A ruling that closes one goes under Rulings and its line leaves.
 
 ## Rulings
 
+(decision-diffimmeta)=
+**`diffimmeta` is `dev`'s table again, one row written by each difference job, with the quality gate's numbers beside `dev`'s columns**: `dev`'s 12 columns by name and type (`rapidOpsTables.sql`, filled by `registerCompletedJobsInDB.py`), keyed by `pid`, with the difference's `job` beside them as on every product table, a child of the `diffimages` product and official with its binding (`diffimmeta_official`). The migration had moved its values to manifest metrics with no recorded reason. `dev`'s columns:
+- `field` is the difference image's (`diffimages.field`), and `hp6` and `hp9` are of that field's tessellation centre, as `dev` computes them from the sky tile's `ra0` and `dec0`.
+- `nsexcatsources` is the rows of SFFT's positive SExtractor catalog, as `dev` counts them.
+- `scalefacref`, `dxmedianfin` and `dymedianfin` are the gain match's.
+- `dxrmsfin` and `dyrmsfin` are the gain match's measured RMS. This departs from `dev`, which sets both to 0.0 just before registering them (its 2025-08-15 override for ZOGY), so `dev`'s rows hold 0.0.
+
+Seven new columns, nullable, null when the job could not compute the value:
+- `n_xsources_read_positive`, the rows read from SFFT's positive SExtractor catalog before the 2 px edge cut and the prefilter (equal to `nsexcatsources` when the xsources are made);
+- `n_xsources_prefiltered`, the positive xsources kept after the edge cut and the prefilter;
+- `n_xsources_snr_gt20`, the kept positive xsources with PSF-fit S/N above 20;
+- `usable_fraction`, `core_fraction` and `ring_fraction`, the difference's metrics;
+- `registration_offset`, `hypot(registration_dx_px, registration_dy_px)` in pixels.
+
+The new columns are the numbers the {ref}`quality gate <decision-gate-xsources-fraction>` judges, so its answer can be read from one row; the gate still reads `job_metrics`, and the metrics stay in the manifest. Differences published before this, and imported ones, have no row; nothing is backfilled. (Russ Laher, 2026-12-04)
+
 (decision-gate-xsources-fraction)=
 **The quality gate's count check reads the xsources and bounds each difference by its own SExtractor catalog, and no gate check reads another job**: new, not `dev`'s (`dev` has no gate). A packet set is held when its difference's `n_xsources_snr_gt20`, the kept positive xsources whose PSF-fit S/N (`snrfit`, `flux_fit / flux_err`) is above 20, is above `[gate] snr_gt20_fraction_max` (0.32) times `n_xsources_read_positive`, the rows of the positive SExtractor catalog before the 2 px edge cut and the prefilter; the check applies only when that catalog read at least `[gate] snr_gt20_min_read` (100) rows, since a smaller catalog makes the ratio noise. It replaces `n_sources_snr_gt20`, the PSF-fit sources' count, above `snr_gt20_factor` (3.0) times the median over the run's published differences. `min_epochs` (5) is retired with it, so usable fraction, registration, the count and core and ring all apply from a run's first difference, as at its last; before, a run's first four epochs, and every set of a run with fewer than five differences, were sent unjudged. Two reasons: the packets are made from the xsources ({ref}`ruling <decision-packets-from-xsources>`), so the count now describes the catalog the alerts come from; and a run whose epochs are mostly bad no longer raises the median that judges them. 0.32 is read on 3,794 recorded differences (runs 264 to 306, replayed 2026-12-04): the fraction is at most 0.288 but for two epochs, at 0.352 and 0.401, whose `n_sources_snr_gt20` was 13 and 33 times their run's median; the fraction separates weakly below that (the epochs the old check held sit near 0.1 to 0.2, among the rest). 100 is the ruling's value, and no recorded catalog read fewer than 291 rows. A difference job published before the change carries neither count, so the check holds nothing on it, while the other four checks now judge its sets from the first. `n_sources_snr_gt20` is still recorded and no longer read by the gate. (Russ Laher, 2026-12-04)
 

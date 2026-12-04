@@ -114,7 +114,7 @@ distinct live streams:
 |---|---|---|
 | `exposures` | dataset, expid | `exposures` |
 | `l2files` | dataset, expid, sca, fid | `l2files` |
-| `diffimages` | dataset, expid, sca, fid | `diffimages` |
+| `diffimages` | dataset, expid, sca, fid | `diffimages`, with child `diffimmeta` (quality measurements) |
 | `psfs` | dataset, fid, sca, kind | `psfs` |
 | `refimages` | dataset, field, fid | `refimages`, with children `refimimages` (members), `refimcatalogs` (mosaic catalogs) and `refimmeta` (quality measurements) |
 | `sources` (source set) | dataset, expid, sca, fid | `sources`, from SFFT's positive and negative Photutils PSF-fit catalogs, each row with its sign as `isdiffpos` ({ref}`ruling <decision-negative-sources>`), with extra columns computed after them (`sumrat`, `nneg`, `nbad`, the real/bogus score); optional: a run may skip loading them ({ref}`ruling <decision-skip-sources>`), and the set is then declared with no rows, so its binding still opens |

@@ -274,11 +274,12 @@ plain FITS, or with ZOGY published, reads as before. Trimming and compressing ch
 packets of four epochs published both ways had byte-equal cutouts, 781
 of 781.
 
-The manifest declares four tables:
+The manifest declares these tables:
 
 | Table | Rows |
 |---|---|
 | `diffimages` | one, SFFT's positive difference image, keyed (dataset, expid, sca, fid); `rid`, `rfid`, `field`, `jd`, the centre and four corners, `infobitssci` (`dev`'s catalog-outcome mask, one bit per differencer and sign with no PSF-fit catalog), `infobitsref` (the reference's grade), `status` 1, the file's MD5 |
+| `diffimmeta` | one, keyed by `pid`: `dev`'s DiffImMeta columns (`field`, `hp6` and `hp9` of the field's centre, `fid`, `sca`, `nsexcatsources`, the gain match's `scalefacref`, `dxrmsfin`, `dyrmsfin`, `dxmedianfin`, `dymedianfin`) and the quality gate's numbers (`n_xsources_read_positive`, `n_xsources_prefiltered`, `n_xsources_snr_gt20`, `usable_fraction`, `registration_offset`, `core_fraction`, `ring_fraction`), each null when not computed ({ref}`ruling <decision-diffimmeta>`) |
 | `sources` | SFFT's positive and negative PSF-fit catalogs, as `dev`'s loader loads them, each row with its sign as `isdiffpos` and a negative row's `sid` numbered after the positive catalog's ids ({ref}`ruling <decision-negative-sources>`), mapped onto the `sources` columns exactly as the import maps `dev`'s, inside `dev`'s fit-position bounds, through `dev`'s database prefilter (below), then per sign the brightest `max_sources` by flux over its error (shipped -1, no cap, every source, as `dev`; 0 keeps none); `sumrat`, `nneg`, `nbad` and the real/bogus score from the catalog |
 | `objects` | the objects this job founded: one per accepted source that matched no object of its own field or a neighbouring field as the job read them, founded in the source's own field, its id the position hash of that source |
 | `memberships` | this epoch's matches, onto objects it read and onto those it founded: each with the source's offsets from the object's founding position and its flux, the membership's share of the object's sufficient sums |
