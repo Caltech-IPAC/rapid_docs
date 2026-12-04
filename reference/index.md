@@ -5,7 +5,7 @@ pipeline's code on its `rebuild` branch at the commit it names. They are
 placeholders, written before the first community data release, and are
 revised in place as the pipeline changes.
 
-- [The alert packet](../system/alerts.md#the-alert-packet-schema-0008): every field of schema 00.08, with its type and meaning
+- [The alert packet](../system/alerts.md#the-alert-packet-schema-0009): every field of schema 00.09, with its type and meaning
 - [Products and formats](products): what each stage makes and in what format
 - [Quality columns and InfoBits](quality): the status, InfoBits and quality measurements on each image
 - [Sky tiling](tiling): the fields the sky is divided into, and the HEALPix indexes beside them

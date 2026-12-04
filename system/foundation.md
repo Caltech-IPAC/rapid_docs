@@ -903,10 +903,13 @@ read as it ran and recorded:
   mirror's `ref_epoch`, and `refStarMatches` and `refGalaxyMatches` from
   the reference's mosaic catalog;
 - `cutoutDifference`, `cutoutScience` and `cutoutReference`, each 129
-  pixels square, pixels off the chip filled with 0.0: float32 FITS
-  stamps of 83,520 bytes each, so an alert is about 251 kB before the
-  container's deflate and about 193 kB after it (run 7's SCA 8
-  container, 39 packets, 2026-10-21).
+  pixels square, pixels off the chip filled with 0.0: RICE-compressed
+  FITS stamps of about 28 kB each
+  ({ref}`compressed cutouts <decision-compressed-cutouts>`), so an alert
+  is about 90 kB before the container's deflate and about 35 kB after it
+  (1,620 alerts of the topic written again at 00.09, 2026-12-04). The
+  schema files and the reader that opens a cutout are in
+  `rapid_alert_packet`.
 
 A required input that cannot be read fails the job with its name on
 the row: the trigger epoch's difference, science or template image for
@@ -979,10 +982,13 @@ the packet set's job id, so a set's packets share a partition and keep
 their order while a run's sets spread over the topic's partitions, with
 the set and the source id in the `rapid-set` and `rapid-sid` headers.
 (Until 2026-12-03 the key was the run's dataset; a run then filled one
-partition and loaded one broker's leader.) The value is a one-record Avro container, the
-set's container header with the packet's own block, so each message
-decodes on its own and carries its schema. There is no schema
-registry. The producer waits for every acknowledgement from all in-sync
+partition and loaded one broker's leader.) The value is the alert in the Confluent
+wire format, as Rubin's alerts are sent: a zero byte, the schema version's
+id as a big-endian integer (`00.09` is 9), then the packet's Avro record
+without its schema ({ref}`the wire format <decision-message-wire-format>`).
+`rapid_alert_packet.deserialize_alert` reads it, finding the schema by its
+id among the files that package ships, so there is no schema registry
+service. The producer gzips its batches. The producer waits for every acknowledgement from all in-sync
 replicas, up to half an hour because packet jobs end in bursts that the
 brokers take minutes to drain, flushes once, and stamps the set's job with the time, the
 partition and the first and last offsets
