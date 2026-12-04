@@ -8,21 +8,23 @@ this page stays as the record of the port until the replacement's own page
 supersedes it. Its first section, the alert packet, describes what the
 `packet` stage that replaced it writes today.
 
-## The alert packet, schema 00.08
+## The alert packet, schema 00.09
 
-Each alert is one Avro record of the schema `rapid.v00_08`, version
-`00.08`. The schema files are
-`rapidpipe/science/alerts/schema/00/08/rapid.v00_08.<record>.avsc` in the
+Each alert is one Avro record of the schema `rapid.v00_09`, version
+`00.09`. The schema files are
+`rapid_alert_packet/schema/00/09/rapid.v00_09.<record>.avsc` in the
 pipeline repository, nine records in all, and they are written from one
 source, `rapidpipe/science/alerts/param_registry.py`. The tables below
 are generated from that registry at commit `ce36bb4a`, where
 `gen_schema --check` finds the files and the registry identical; the two
-`diaSourceId` rows are from rapid pull request 665. Each
+`diaSourceId` rows are from rapid pull request 665, and the three cutout
+rows are 00.09's, the only fields it changes from 00.08
+({ref}`compressed cutouts <decision-compressed-cutouts>`). Each
 field's meaning is the schema's own `doc` string, with its unit in
 square brackets.
 
 The `packet` stage writes one Avro object container per difference
-image, deflate at level 1, with one record in each block. The triggers
+image, deflate at level 6, with one record in each block. The triggers
 are the SExtractor sources of the published SFFT difference image,
 positive and negative, each with its object and that object's other
 detections.
@@ -70,8 +72,7 @@ Where the code says more than the doc string, or says something else:
   `[packet] prv_window_days` before the trigger; `prvDiaForcedSources`
   holds forced photometry at the object's founding position on every
   difference image of the last `[packet] forced_window_days` whose
-  footprint holds it. The registry marks `prvDiaForcedSources` as a stub,
-  but the stage fills it.
+  footprint holds it.
 - `apFlux`, `apFluxErr` in `diaSource` and `scienceFlux`,
   `scienceFluxErr` in `diaForcedSource` are filled although their doc
   strings still say "(stub)": the aperture flux is SExtractor's 3 pixel
@@ -109,9 +110,9 @@ Top-level alert record.
 | `nedMatches` | array of nedMatch, nullable | yes | Nearest NED candidate host galaxies (max 3, nearest first) within NED_MATCH_RADIUS_ARCSEC of the triggering source; null if matching was not run (disabled, or NED unavailable/unreachable), empty if none within the radius; a full array (3) means the neighborhood may extend beyond what is reported. Restricted to host candidates by providers.select_host_candidates; an unrestricted NED match is ~98% non-galaxy at this depth |
 | `lvsMatches` | array of lvsMatch, nullable | yes | Nearest NED-LVS galaxies (max 3, nearest first) within LVS_MATCH_RADIUS_ARCSEC (30 arcsec) of the triggering source; NED's vetted local-volume sample (D < 1000 Mpc) with distances, angular diameters, photometry, SFR and stellar mass; null if matching was not run (disabled, or the table unavailable), empty if none within the radius; a full array (3) means the neighborhood may extend beyond what is reported. Joins to nedMatches by prefName |
 | `gaiaMatches` | array of gaiaMatch, nullable | yes | Nearest Gaia DR3 sources (max 3, nearest first) within GAIA_MATCH_RADIUS_ARCSEC (1 arcsec) of the triggering source, with catalog positions propagated by proper motion to its epoch; a known-star veto and variable/non-single-star tag (Gaia reaches G ~ 21, so most detections match nothing); null if matching was not run (disabled, or the copy unavailable), empty if none within the radius. In the bulge the chance-coincidence rate at 1 arcsec is ~0.3 per detection: cut on sep |
-| `cutoutDifference` | bytes, nullable | yes | FITS cutout of difference image |
-| `cutoutScience` | bytes, nullable | yes | FITS cutout of science image |
-| `cutoutReference` | bytes, nullable | yes | FITS cutout of reference image |
+| `cutoutDifference` | bytes, nullable | yes | RICE-compressed FITS cutout of difference image: an empty primary HDU and the image as a tile-compressed extension (HDU 1), as fpack writes; lossy, pixels quantized to a quarter of the background noise |
+| `cutoutScience` | bytes, nullable | yes | RICE-compressed FITS cutout of science image: an empty primary HDU and the image as a tile-compressed extension (HDU 1), as fpack writes; lossy, pixels quantized to a quarter of the background noise |
+| `cutoutReference` | bytes, nullable | yes | RICE-compressed FITS cutout of reference image: an empty primary HDU and the image as a tile-compressed extension (HDU 1), as fpack writes; lossy, pixels quantized to a quarter of the background noise |
 | `observation_reason` | string, nullable | no, always null | Reason for observation (e.g. survey, ToO) |
 | `target_name` | string, nullable | no, always null | Target name if targeted observation |
 
@@ -747,13 +748,19 @@ alert from that decoded block; `record_ordinal` locates it in the whole
 container, independent of block boundaries. With the default 129x129
 cutouts, each alert fills its own block because `dev`'s sync interval is
 16,000 bytes; only a record with no cutout is small enough to share a
-block. The `packet` stage's alert is about 251 kB before the codec:
-three stamps of 83,520 bytes (a 14,400-byte header carrying the parent's
-WCS and SIP cards, then 66,564 bytes of float32 pixels), and about 0.6 kB
-of rows while the object has no history. The deflated block is about
-193 kB, and that block is the Kafka message (measured on run 7's SCA 8
-container, 39 packets, 2026-10-21). The retired stage's alert, with the
-difference cutout alone, was about 67 kB.
+block. The `packet` stage's alert is about 90 kB before the codec:
+three compressed stamps of about 28 kB each (two FITS headers, the second
+carrying the parent's WCS and SIP cards, then about 10 kB of RICE-coded
+pixels), and 1 to 12 kB of rows. The deflated block is 35 kB on average.
+The Kafka message is the same record without the container: 90 kB as a
+consumer is handed it and 34 kB on the wire and the brokers, where the
+producer's batches are gzipped (1,620 alerts read from the topic and
+written again at 00.09, 2026-12-04;
+{ref}`the wire format <decision-message-wire-format>`). At 00.08 each
+stamp was 83,520 bytes of plain FITS, the block about 180 kB, and the
+message was that block behind the container's 37,650-byte header, 218 kB
+in all. The retired
+stage's alert, with the difference cutout alone, was about 67 kB.
 `UNIQUE (instance, candidate)` is the row's own idempotency key, the
 same pair a rerun's recovery reads back.
 

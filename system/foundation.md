@@ -114,7 +114,7 @@ distinct live streams:
 |---|---|---|
 | `exposures` | dataset, expid | `exposures` |
 | `l2files` | dataset, expid, sca, fid | `l2files` |
-| `diffimages` | dataset, expid, sca, fid | `diffimages` |
+| `diffimages` | dataset, expid, sca, fid | `diffimages`, with child `diffimmeta` (quality measurements) |
 | `psfs` | dataset, fid, sca, kind | `psfs` |
 | `refimages` | dataset, field, fid | `refimages`, with children `refimimages` (members), `refimcatalogs` (mosaic catalogs) and `refimmeta` (quality measurements) |
 | `sources` (source set) | dataset, expid, sca, fid | `sources`, from SFFT's positive and negative Photutils PSF-fit catalogs, each row with its sign as `isdiffpos` ({ref}`ruling <decision-negative-sources>`), with extra columns computed after them (`sumrat`, `nneg`, `nbad`, the real/bogus score); optional: a run may skip loading them ({ref}`ruling <decision-skip-sources>`), and the set is then declared with no rows, so its binding still opens |
@@ -903,10 +903,13 @@ read as it ran and recorded:
   mirror's `ref_epoch`, and `refStarMatches` and `refGalaxyMatches` from
   the reference's mosaic catalog;
 - `cutoutDifference`, `cutoutScience` and `cutoutReference`, each 129
-  pixels square, pixels off the chip filled with 0.0: float32 FITS
-  stamps of 83,520 bytes each, so an alert is about 251 kB before the
-  container's deflate and about 193 kB after it (run 7's SCA 8
-  container, 39 packets, 2026-10-21).
+  pixels square, pixels off the chip filled with 0.0: RICE-compressed
+  FITS stamps of about 28 kB each
+  ({ref}`compressed cutouts <decision-compressed-cutouts>`), so an alert
+  is about 90 kB before the container's deflate and about 35 kB after it
+  (1,620 alerts of the topic written again at 00.09, 2026-12-04). The
+  schema files and the reader that opens a cutout are in
+  `rapid_alert_packet`.
 
 A required input that cannot be read fails the job with its name on
 the row: the trigger epoch's difference, science or template image for
@@ -933,18 +936,27 @@ and names the job's recorded inputs.
 ### The quality gate
 
 The gate decides whether an official packet set goes to the topic.
-`rapidpipe.foundation.gate.decide` is one query over `job_metrics`: it
-holds the set when its difference job's `usable_fraction` is below
-`usable_fraction_min` (lost sky), or its registration offset
-`hypot(registration_dx_px, registration_dy_px)` is above
-`registration_max_px`, or its `n_sources_snr_gt20` is above
-`snr_gt20_factor` times the run's median, or `|core_fraction|` is above
+`rapidpipe.foundation.gate.decide` reads the `job_metrics` of the set's
+own difference job and no other: it holds the set when that job's
+`usable_fraction` is below `usable_fraction_min` (lost sky), or its
+registration offset `hypot(registration_dx_px, registration_dy_px)` is
+above `registration_max_px`, or its `n_xsources_snr_gt20` (the kept
+positive xsources above PSF-fit S/N 20) is above `snr_gt20_fraction_max`
+times its `n_xsources_read_positive` (the positive SExtractor catalog's
+rows before the edge cut and the prefilter) when that catalog read at
+least `snr_gt20_min_read` rows, or `|core_fraction|` is above
 `core_fraction_max_abs`, or `|ring_fraction|` above
-`ring_fraction_max_abs`, once the run has `min_epochs` published
-differences; otherwise it sends. A metric the job could not compute
-holds nothing. The run's `[gate]` table holds 3.0, 0.025, 0.015 and 5,
-the healthy ranges the fixes measured across seven filters: the worst
-epoch's count was 2.6 times its run's median, the worst core 0.022;
+`ring_fraction_max_abs`; otherwise it sends. Every check applies from a
+run's first difference ({ref}`ruling <decision-gate-xsources-fraction>`;
+until 2026-12-04 the count was `n_sources_snr_gt20`, the PSF-fit
+sources', against 3.0 times the run's median, and nothing was held before
+the run had five published differences). A metric the job could not
+compute holds nothing. The run's `[gate]` table holds 0.32, above the
+0.288 that 3,794 recorded differences reach but for two epochs with 13
+and 33 times their run's bright count, and 100, the ruling's value;
+0.025 and 0.015,
+the healthy ranges the fixes measured across seven filters, the worst
+core 0.022;
 and 0.9 and 0.25 px (rapid PR 426), read on every recorded difference
 job: usable fraction healthy from 0.9385 (an SCA's reference coverage
 and mask, constant across its epochs) to 1.0, offset at most 0.123 px.
@@ -970,10 +982,13 @@ the packet set's job id, so a set's packets share a partition and keep
 their order while a run's sets spread over the topic's partitions, with
 the set and the source id in the `rapid-set` and `rapid-sid` headers.
 (Until 2026-12-03 the key was the run's dataset; a run then filled one
-partition and loaded one broker's leader.) The value is a one-record Avro container, the
-set's container header with the packet's own block, so each message
-decodes on its own and carries its schema. There is no schema
-registry. The producer waits for every acknowledgement from all in-sync
+partition and loaded one broker's leader.) The value is the alert in the Confluent
+wire format, as Rubin's alerts are sent: a zero byte, the schema version's
+id as a big-endian integer (`00.09` is 9), then the packet's Avro record
+without its schema ({ref}`the wire format <decision-message-wire-format>`).
+`rapid_alert_packet.deserialize_alert` reads it, finding the schema by its
+id among the files that package ships, so there is no schema registry
+service. The producer gzips its batches. The producer waits for every acknowledgement from all in-sync
 replicas, up to half an hour because packet jobs end in bursts that the
 brokers take minutes to drain, flushes once, and stamps the set's job with the time, the
 partition and the first and last offsets
