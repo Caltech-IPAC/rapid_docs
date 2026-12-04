@@ -72,8 +72,7 @@ Where the code says more than the doc string, or says something else:
   `[packet] prv_window_days` before the trigger; `prvDiaForcedSources`
   holds forced photometry at the object's founding position on every
   difference image of the last `[packet] forced_window_days` whose
-  footprint holds it. The registry marks `prvDiaForcedSources` as a stub,
-  but the stage fills it.
+  footprint holds it.
 - `apFlux`, `apFluxErr` in `diaSource` and `scienceFlux`,
   `scienceFluxErr` in `diaForcedSource` are filled although their doc
   strings still say "(stub)": the aperture flux is SExtractor's 3 pixel
