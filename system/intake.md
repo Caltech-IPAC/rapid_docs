@@ -49,7 +49,9 @@ the calibrated file carries the same gWCS, fit results and metadata.
    area map ([below](#the-pixel-area-maps-name)).
 4. Convert with `dev`'s `build_fits_file`: a 16-HDU FITS whose primary
    header holds every scalar of the ASDF metadata as a `HIERARCH` card,
-   and the pixel area map's name as `PAMREF` when one was found;
+   the pixel area map's name as `PAMREF` when one was found, and the
+   exposure's mid-time as `MJD-AVG`
+   ({ref}`decisions <decision-exposure-midpoint>`);
    the science array in DN with a degree-5 SIP distortion fitted to the
    gWCS, every coefficient to fifth order present; the other arrays
    scaled by their exposure-time exponent, half-precision arrays
@@ -124,7 +126,7 @@ marks each place with `TODO(crds-area-keyword)`.
 | Output | Key | Notes |
 |---|---|---|
 | the gzipped FITS | | under the attempt's prefix; the `l2files` row's `filename` is its URL |
-| `l2files` | dataset, expid, sca, fid | the file's footprint, field, overlapping fields, HEALPix indexes, WCS columns, limiting magnitude and `pixel_area_map`, its pixel area map's CRDS name or null ([above](#the-pixel-area-maps-name)) |
+| `l2files` | dataset, expid, sca, fid | the file's footprint, field, overlapping fields, HEALPix indexes, WCS columns, limiting magnitude, `mjdmid`, the exposure's mid-time ({ref}`decisions <decision-exposure-midpoint>`), and `pixel_area_map`, its pixel area map's CRDS name or null ([above](#the-pixel-area-maps-name)) |
 | `exposures` | dataset, expid | one per exposure: `exptime`, `program_id` (the setting below, or the file's own `PROGRAM` where the setting is `""`) and the converted header's Roman observation identifiers, `dev`'s columns (`execution_plan`, `pass`, `segment`, `observation`, `visit`, `exposure`, `visit_id`, `observation_id`), null for a reader whose files carry none |
 
 The manifest records the file's provenance: its observation
