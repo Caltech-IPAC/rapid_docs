@@ -109,9 +109,10 @@ measure, for too few stars or no sources, is absent, never zero.
 | `sci_star_sigma_px` | the median second-moment width of the registration stars on the science image, beside the ePSF's `sci_psf_sigma_px` |
 | `n_sources_near_bright_px`, `n_sources_ring_snr_gt20` | sources near a bright reference pixel, and bright sources in a ring around the brightest stars, two counts of subtraction residuals |
 
-The quality gate holds a difference image's alerts back when, once the
-run has `[gate] min_epochs` published differences, its
-`n_sources_snr_gt20` is above a factor times the run's median, its
+The quality gate holds a difference image's alerts back when its
+`n_xsources_snr_gt20` (the kept positive xsources above PSF-fit S/N 20)
+is above `[gate] snr_gt20_fraction_max` times its
+`n_xsources_read_positive` (the positive SExtractor catalog's rows), its
 `core_fraction` or `ring_fraction` is beyond its bound, its
 `usable_fraction` is below `usable_fraction_min`, or its registration
 offset is above `registration_max_px`.

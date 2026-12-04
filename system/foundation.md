@@ -948,8 +948,10 @@ run's first difference ({ref}`ruling <decision-gate-xsources-fraction>`;
 until 2026-12-04 the count was `n_sources_snr_gt20`, the PSF-fit
 sources', against 3.0 times the run's median, and nothing was held before
 the run had five published differences). A metric the job could not
-compute holds nothing. The run's `[gate]` table holds 0.5 and 100, the
-ruling's values, not yet measured on recorded epochs; 0.025 and 0.015,
+compute holds nothing. The run's `[gate]` table holds 0.32, above the
+0.288 that 3,794 recorded differences reach but for two epochs with 13
+and 33 times their run's bright count, and 100, the ruling's value;
+0.025 and 0.015,
 the healthy ranges the fixes measured across seven filters, the worst
 core 0.022;
 and 0.9 and 0.25 px (rapid PR 426), read on every recorded difference
