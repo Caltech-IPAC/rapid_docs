@@ -52,12 +52,12 @@ A ruling that closes one goes under Rulings and its line leaves.
 (decision-diffimmeta)=
 **`diffimmeta` is `dev`'s table again, one row written by each difference job, with the quality gate's numbers beside `dev`'s columns**: `dev`'s 12 columns by name and type (`rapidOpsTables.sql`, filled by `registerCompletedJobsInDB.py`), keyed by `pid`, with the difference's `job` beside them as on every product table, a child of the `diffimages` product and official with its binding (`diffimmeta_official`). The migration had moved its values to manifest metrics with no recorded reason. `dev`'s columns:
 - `field` is the difference image's (`diffimages.field`), and `hp6` and `hp9` are of that field's tessellation centre, as `dev` computes them from the sky tile's `ra0` and `dec0`.
-- `nsexcatsources` is the rows of SFFT's positive SExtractor catalog, as `dev` counts them.
+- `nsexcatsources` is the rows of SFFT's positive and negative SExtractor catalogs together, before the edge cut and the prefilter. This departs from `dev`, which counts the positive catalog alone, so a `dev` row and a rebuild row do not compare, and the operations proposal's `nsexcatsources` bound, read on `dev`'s rows, does not carry over.
 - `scalefacref`, `dxmedianfin` and `dymedianfin` are the gain match's.
-- `dxrmsfin` and `dyrmsfin` are the gain match's measured RMS. This departs from `dev`, which sets both to 0.0 just before registering them (its 2025-08-15 override for ZOGY), so `dev`'s rows hold 0.0.
+- `dxrmsfin` and `dyrmsfin` are the gain match's measured RMS. This departs from `dev`'s code since 3ed9514b (2025-08-15, its override for ZOGY), which sets both to 0.0 just before registering them; the 15357 production rows the [operations](operations) proposal reads hold measured values (0.18 to 0.38 px in x).
 
 Seven new columns, nullable, null when the job could not compute the value:
-- `n_xsources_read_positive`, the rows read from SFFT's positive SExtractor catalog before the 2 px edge cut and the prefilter (equal to `nsexcatsources` when the xsources are made);
+- `n_xsources_read_positive`, the rows read from SFFT's positive SExtractor catalog before the 2 px edge cut and the prefilter (the positive part of `nsexcatsources` when the xsources are made);
 - `n_xsources_prefiltered`, the positive xsources kept after the edge cut and the prefilter;
 - `n_xsources_snr_gt20`, the kept positive xsources with PSF-fit S/N above 20;
 - `usable_fraction`, `core_fraction` and `ring_fraction`, the difference's metrics;
