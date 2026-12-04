@@ -4,7 +4,7 @@
 
 This page states how RAPID records what it made and which of it is
 official, and the narrow chain of stages built on that record, from
-stored images to alert packets. It is the design the `rebuild` branch
+stored images to alert packets. It is the design the `main` branch
 of the pipeline repository implements: `database/schema.sql`, the
 package `rapidpipe.foundation`, the stages `intake`, `import`, `psf`,
 `reference`, `difference` and `packet`, the loop, the quality gate, the
@@ -12,7 +12,7 @@ Kafka publication, the reader `scripts/read_packets.py`, the run
 validation `scripts/validate_run.py`, the check script
 `scripts/check_run.sh` and the queries in `database/queries.sql`.
 The schema's entity diagram,
-[`database/schema.svg`](https://github.com/Caltech-IPAC/rapid/blob/rebuild/database/schema.svg),
+[`database/schema.svg`](https://github.com/Caltech-IPAC/rapid/blob/main/database/schema.svg),
 is drawn from `schema.sql` by `scripts/schema_diagram.py`.
 The [stage contract](stage-contract) page states what a stage is under
 it, and the [decisions](decisions) page records the rulings it rests
@@ -58,6 +58,13 @@ who, when, why, the code revision, the full settings body inline, and
 the one survey and dataset the run is for. There is no settings table
 and no resolution of settings at run time: a stage reads its own table
 from the run's body.
+
+The dataset is a row of `datasets`: its name and a description, registered once by `rapidpipe dataset create` before its
+first run. `runs.dataset` references it, so `run create` refuses a name
+the table does not hold (exit 64, naming the registered datasets) and a
+misspelt `--dataset` cannot found an object catalog of its own. The
+run, not the dataset, records the survey and overlay
+({ref}`ruling <decision-datasets-table>`).
 
 `run create` resolves the body from three layers, low to high. The
 shipped defaults, `rapidpipe/settings/foundation-thin.toml`, hold
@@ -107,7 +114,7 @@ distinct live streams:
 |---|---|---|
 | `exposures` | dataset, expid | `exposures` |
 | `l2files` | dataset, expid, sca, fid | `l2files` |
-| `diffimages` | dataset, expid, sca, fid | `diffimages` |
+| `diffimages` | dataset, expid, sca, fid | `diffimages`, with child `diffimmeta` (quality measurements) |
 | `psfs` | dataset, fid, sca, kind | `psfs` |
 | `refimages` | dataset, field, fid | `refimages`, with children `refimimages` (members), `refimcatalogs` (mosaic catalogs) and `refimmeta` (quality measurements) |
 | `sources` (source set) | dataset, expid, sca, fid | `sources`, from SFFT's positive and negative Photutils PSF-fit catalogs, each row with its sign as `isdiffpos` ({ref}`ruling <decision-negative-sources>`), with extra columns computed after them (`sumrat`, `nneg`, `nbad`, the real/bogus score); optional: a run may skip loading them ({ref}`ruling <decision-skip-sources>`), and the set is then declared with no rows, so its binding still opens |
@@ -276,8 +283,11 @@ in any key: a run has one differencer, and a second differencer is
 another run. A PSF's kind is in its key, `science` or `reference`
 ({ref}`ruling <decision-psf-kind>`): the science image's PSF and the
 reference image's PSF of one filter and SCA are different products,
-which the key without the kind merged. `dev`'s `psfs` has no such
-column; this is the identity rule applied.
+which the key without the kind merged. A reference PSF belongs to an
+imported set, and its key carries the set, `{dataset, psf_set, fid, sca,
+kind}`, so several sets are official side by side in one dataset
+({ref}`ruling <decision-reference-psf-precomputed>`); a science PSF's key
+has no set. `dev`'s `psfs` has neither column; this is the identity rule applied.
 
 ### Inputs are chosen at launch and recorded
 
@@ -341,13 +351,20 @@ and returns. The publisher then, serialised on the job's row:
 2. verifies every declared file against its checksum;
 3. loads the attempt's declared rows, and writes the job's state,
    published attempt and manifest;
-4. inside a savepoint, attempts the automatic binding: if the job's run
+4. inside a savepoint, attempts the automatic binding: if the stage did
+   not refuse it, the job's run
    is live for its survey and dataset, and for each output key the open
    binding is the one the job's `expects` row named, and each expected
    product's table loaded at least one row (or the manifest's `empty_ok`
    names it: a difference's `sources`, a packet set with no triggers), it
    closes those and opens the job's; otherwise it rolls back to the
-   savepoint and records the refusal on the job;
+   savepoint and records the refusal on the job. A stage may refuse its
+   own binding with the manifest's `refused`, a reason: a reference graded
+   status 0 does, its fatal bits the reason
+   ({ref}`ruling <decision-reference-status-0>`). A stage may also leave
+   out the expected keys of a table it did not produce this attempt with
+   the manifest's `unbound`, and the rest bind: a reference whose
+   measured PSF fell back to a set writes no `psfs` rows;
 5. commits, all of the above in one short transaction, and runs
    nothing after it. Autovacuum keeps the tables' statistics: an
    `ANALYZE` holds its table's self-conflicting lock to the end of its
@@ -358,7 +375,9 @@ and returns. The publisher then, serialised on the job's row:
    statistics (publish-analyze).
 
 A refused job's rows stay published as an unbound candidate, visibly,
-and a later change group can bind them. A retry finds its job published
+and a later change group can bind them. The job counts as failed: the
+loop lists it under `failed` and does not submit its key again in the
+run. A retry finds its job published
 and stops; a retry after a failed attempt writes a new attempt, so a
 published prefix is never rewritten.
 
@@ -571,7 +590,8 @@ and `dev`'s per-object forced-photometry store.
 
 | Verb | Does |
 |---|---|
-| `rapidpipe run create --who --why --revision [--settings FILE] [--overlay FILE] [--set TABLE.key=VALUE ...] --survey --dataset` | resolves the three layers, records a run with its body and layers, and prints its id |
+| `rapidpipe run create --who --why --revision [--settings FILE] [--overlay FILE] [--set TABLE.key=VALUE ...] --survey --dataset` | resolves the three layers, records a run with its body and layers, and prints its id; refuses a dataset `datasets` does not hold |
+| `rapidpipe dataset create --name --description`, `rapidpipe dataset list` | registers a dataset, or prints the registered datasets as JSON |
 | `rapidpipe official change --group FILE --who --why` | applies a change group from a JSON list of `close` and `open` items; refuses naming the binding |
 | `rapidpipe official undo <group> --who --why` | applies a group's inverse under the same rule |
 | `rapidpipe run show <id>`, `rapidpipe job show <id>` | print a run with its live binding and jobs, or a job with its inputs and bindings, as JSON |
@@ -581,6 +601,7 @@ and `dev`'s per-object forced-photometry store.
 | `rapidpipe job wait --job N [N ...] [--timeout S]` | blocks until every named job is published or failed, reconciling with Batch each check; exits 0 when all published, 1 when one failed, 2 at the timeout |
 | `rapidpipe publish --run <id> [--settings FILE]` | the recovery sweep: produces the run's official packet sets that their own jobs did not send and the gate does not hold, and stamps each (Publication to Kafka, below) |
 | `rapidpipe loop --run --filters --scas --pointings [--passes] --job-definition [--job-queue]` | carries a selection one stage forward per pass until it drains ([loop](loop)) |
+| `rapidpipe reprocess --run --stem [--skip-intake] (--job-definition [--job-queue] \| --local \| --dry-run)` | processes one L2 file of the run's dataset again, intake, difference and packet in turn, or the last two with `--skip-intake`, each job expecting the binding open on its key when it is recorded ({ref}`ruling <decision-reprocess-verb>`) |
 
 A refusal exits 1 with the binding named. The exception is a refusal
 because the job's run is not live: the job is published and its rows
@@ -720,9 +741,9 @@ image. Each simplification keeps the shape of the full stage.
 |---|---|---|---|
 | `intake` | one L2 file under the run's source root, by the dataset's reader (SOC L2 or OpenUniverse ASDF, RimTimSim lite FITS); the science PSF of its filter and SCA | the gzipped 16-HDU FITS converted as `dev` converts it; `l2files`, and `exposures` when the job expects that key, with limiting magnitude, overlapping fields and sky indices computed | nothing for want of a PSF: every filter's is derived by `psf` |
 | `import` | stored products for one field: L2 files, difference images with SFFT's PSF-fit and SExtractor catalogs, PSFs, the reference and its mosaic catalog, the Gaia mirror's prefix; the cap on sources per image | copies of the image files (the mirror is named, not copied); `exposures`, `l2files`, `diffimages`, `psfs`, `refimages`, `refimcatalogs`, `catalogs`, `sources` (from both PSF-fit catalogs, the brightest N of each sign by flux over its error, every source at the shipped -1) and `xsources` (from both SExtractor catalogs, as `dev`'s loader reads them; {ref}`ruling <decision-import-both-signs>`), with limiting magnitude, overlapping fields and sky indices computed; the source system's ids kept; provenance marked unknown | other fields and epochs; recovering provenance |
-| `psf` | one L2 file's metadata and the CRDS ePSF reference it names (the dataset's overlay names it for RimTimSim; OpenUniverse's is drawn with galsim.roman) | the science and the reference PSF, one stamp twice; two `psfs` rows | a PSF per position on the detector; a reference PSF of the coadd's own |
-| `reference` | the field's `l2files` rows for one filter and SCA, before the run's reference bound when it has one | the awaicgen mosaic with its coverage and uncertainty maps and SExtractor catalog; `refimages`, `refimimages` (one row per coadded L2 row) and `refimcatalogs` | the Photutils catalog, so the grade's bits from it and the PSF |
-| `difference` | one epoch's `l2files` row, a `refimages` row with its mosaic catalog, and the science `psfs` row; the dataset's objects and xobjects of every run in the fields its sources fall in and their neighbours, read at execution and recorded | SFFT's gzipped positive difference image, the only one registered, its uncertainty, the mask, both differencers' uncapped catalogs (ZOGY's unless `run_zogy` is false; SFFT's with `dev`'s sumrat, nneg and nbad) and the files `packet` reads beside the image, naive run only for its outcome bits; `diffimages` and the `sources` set, mapped exactly as the import maps `dev`'s, through the run's `[difference.sources_database_prefilter]`; `xsources`, `dev`'s from both SExtractor catalogs, uncapped; `objects` founded here and this epoch's `memberships`; `xobjects` founded here and this epoch's `xmemberships`, from its `xsources`; the RuBR-AT score of both signs' PSF-fit catalogs and the xsources ({ref}`ruling <decision-reliability-scored>`) | nothing |
+| `psf` | one L2 file's metadata and the CRDS ePSF reference it names (the dataset's overlay names it for RimTimSim; OpenUniverse's is drawn with galsim.roman) | the science PSF; one `psfs` row | a PSF per position on the detector |
+| `reference` | the field's `l2files` rows for one filter and SCA, before the run's reference bound when it has one; with `[reference.psfcat] enabled`, the `psfs` rows `[difference] reference_psf` calls for at its filter and scope SCA | the awaicgen mosaic with its coverage and uncertainty maps and SExtractor catalog; `refimages`, `refimimages` (one row per coadded L2 row) and `refimcatalogs`; with the catalog on, the Photutils PSF-fit catalog (`cattype` 2) and, under `"measured"`, the measured PSF's 18 `psfs` rows of set `refimage-<field>-<filter>`; a status 0 reference refuses its own binding | the Photutils catalog in the base settings, so there the grade's bits from it and the PSF |
+| `difference` | one epoch's `l2files` row, a `refimages` row with its mosaic catalog, the science `psfs` row and, when the run names a reference PSF set, that set's reference `psfs` row; the dataset's objects and xobjects of every run in the fields its sources fall in and their neighbours, read at execution and recorded | SFFT's gzipped positive difference image, the only one registered, its uncertainty, the mask, both differencers' uncapped catalogs (ZOGY's unless `run_zogy` is false; SFFT's with `dev`'s sumrat, nneg and nbad) and the files `packet` reads beside the image, naive run only for its outcome bits; `diffimages` and the `sources` set, mapped exactly as the import maps `dev`'s, through the run's `[difference.sources_database_prefilter]`; `xsources`, `dev`'s from both SExtractor catalogs, uncapped; `objects` founded here and this epoch's `memberships`; `xobjects` founded here and this epoch's `xmemberships`, from its `xsources`; the RuBR-AT score of both signs' PSF-fit catalogs and the xsources ({ref}`ruling <decision-reliability-scored>`) | nothing |
 | `packet` | the epoch's source set, the science PSF, the dataset's Gaia mirror, the reference and its mosaic catalog; read at execution and recorded: the triggers' xobjects and official xmembers (objects and members under `[packet] alert_catalog = "sources"`), their exposures, the window's difference and science images, the official `forced` rows and the mirror's leaves and row groups under the chip's cone | `packets/<expid>-<sca>-<fid>.avro` at schema 00.07, the `packets.parquet` index, `forced.parquet`, `external.parquet`; as its last act, the set on the Kafka topic | NED, NED-LVS and solar-system matches |
 | reader, outside the pipeline | a packet set's Avro and its official index and forced rows | a validation report | nothing |
 
@@ -748,14 +769,33 @@ the run's `[difference.sources_database_prefilter]`, and the `xsources` its
 `[difference.xsources_database_prefilter]`, as the difference job's do
 ({ref}`ruling <decision-sources-prefilter>`). A row's `filename` is the URL of the
 copy under the job's prefix; every file is reached through its row.
-A PSF's `psf` scope declares its kind; the stage reads the file's
-`PSFKIND` (`dev` writes `sciimage_psf` and `refimage_psf`) and fails
-before any manifest if it names the other kind. A file with no keyword
-imports under the declared kind, and the manifest says so. A PSF's SCA
-is its file's `SCA` card, else its `DETECTOR` card (`WFI08` is 8), the
-only one commissioning's `phavg` science PSFs carry; flight's science
-PSF is that library, imported one file at a time, until CRDS delivers
-flight ePSFs (Ben, 2026-11-14 06:58 UTC).
+A PSF's `psf` scope declares its kind, and the kind comes from that call
+only: one file may be imported as more than one kind, so the file's
+`PSFKIND` (`dev` writes `sciimage_psf` and `refimage_psf`) is recorded in
+the manifest as it was and never checked
+({ref}`ruling <decision-reference-psf-fallback>`). A single file's SCA is
+its `SCA` card, else its `DETECTOR` card (`WFI08` is 8), the only one
+commissioning's `phavg` science PSFs carry; flight's science PSF is that
+library, imported one file at a time, until CRDS delivers flight ePSFs
+(Ben, 2026-11-14 06:58 UTC). A `psf` scope may also name
+the same filter and SCA's oversampled stamp (`"oversampled": "<path>"`,
+commissioning's `epsf_os3_<filter>_scaNN.fits`, with the precomputed set
+it comes from as `"psf_set"`); the stage checks its
+`FILTER` and SCA against the science PSF's and that its `OVERSAMP` card
+is above 1, and copies it under the same prefix as
+`<science PSF stem>_oversampled.fits`, where the PSF fits find it under
+`[psf] fit_model = "oversampled"`. It has no row of its own; the
+manifest records its URL, checksum, oversampling and `psf_set`
+({ref}`ruling <decision-flight-psf-fit-oversampled>`).
+A reference PSF set
+is imported whole in one job, which `scripts/import_psf_set.py` plans
+from the set's directory: each file's filter, and its SCA when the name
+has one, come from its name (`refimage_psf_fid<N>[_sca<NN>].fits`), a
+per-filter file is copied once and gives 18 rows, one per SCA, and the
+job's expects are its rows one to one, so the set becomes official in one
+change group. A key already bound is skipped unless `--force`, whose
+group replaces the old bindings and which `official undo` reverts
+({ref}`ruling <decision-reference-psf-precomputed>`).
 
 ### intake
 
@@ -770,24 +810,27 @@ so a run that starts from intake owns its data from the first stage.
 
 The [psf](psf) page states `psf`: its scope (one file of the filter and
 SCA it serves), the ePSF reference fetched by the name the file
-carries, the fixed reduction to a 61-pixel stamp, the two `psfs` rows
-it declares, and the `EPSFREF` keyword the intake checks against each
+carries, the fixed reduction to a 61-pixel stamp, the science `psfs`
+row it declares, and the `EPSFREF` keyword the intake checks against each
 file's own reference. An OpenUniverse file names no ePSF reference, so
 for `[intake] reader = "openuniverse"` the stage draws the stamp with
 galsim.roman, the simulation's own model ([datasets](datasets)). A
 RimTimSim file names none either, so for `[intake] reader = "rimtimsim"`
 the stage reduces the CRDS reference the dataset's `[psf.epsf]` names
 for the filter. The loop submits one for each filter and SCA that
-lacks its PSFs, so a dataset needs no PSF imported.
+lacks its science PSF, so a dataset needs no science PSF imported; a
+reference PSF set, which a run may name, is always imported.
 
 ### reference and difference
 
 The [reference](reference) page states `reference`: its scope (field,
-filter and SCA), the `l2files` rows it coadds in `dev`'s order, the
-three tables it declares with the `rfid` it draws, and its settings.
+filter and SCA), the `l2files` rows it coadds in `dev`'s order, the PSF
+its Photutils catalog uses when the run turns the catalog on, the tables
+it declares with the `rfid` it draws, its grade, a status 0 reference
+published but not made official, and its settings.
 The [difference](difference) page states `difference`: its scope (one
-epoch's key), its four inputs (the L2 row, a reference, and one PSF of
-each kind), SFFT's positive difference image and source set with the
+epoch's key), its inputs (the L2 row, a reference, the science PSF and,
+when the run names a reference PSF set, that set's reference PSF), SFFT's positive difference image and source set with the
 `pid` it draws, the files it publishes and why each is kept, and its
 settings. Only SFFT's image is a row ({ref}`ruling <decision-sfft-only-registered>`); ZOGY's PSF-fit catalogs are
 uploaded as diagnostics, and its images and the naive files are not
@@ -860,10 +903,13 @@ read as it ran and recorded:
   mirror's `ref_epoch`, and `refStarMatches` and `refGalaxyMatches` from
   the reference's mosaic catalog;
 - `cutoutDifference`, `cutoutScience` and `cutoutReference`, each 129
-  pixels square, pixels off the chip filled with 0.0: float32 FITS
-  stamps of 83,520 bytes each, so an alert is about 251 kB before the
-  container's deflate and about 193 kB after it (run 7's SCA 8
-  container, 39 packets, 2026-10-21).
+  pixels square, pixels off the chip filled with 0.0: RICE-compressed
+  FITS stamps of about 28 kB each
+  ({ref}`compressed cutouts <decision-compressed-cutouts>`), so an alert
+  is about 90 kB before the container's deflate and about 35 kB after it
+  (1,620 alerts of the topic written again at 00.09, 2026-12-04). The
+  schema files and the reader that opens a cutout are in
+  `rapid_alert_packet`.
 
 A required input that cannot be read fails the job with its name on
 the row: the trigger epoch's difference, science or template image for
@@ -890,26 +936,36 @@ and names the job's recorded inputs.
 ### The quality gate
 
 The gate decides whether an official packet set goes to the topic.
-`rapidpipe.foundation.gate.decide` is one query over `job_metrics`: it
-holds the set when its difference job's `usable_fraction` is below
-`usable_fraction_min` (lost sky), or its registration offset
-`hypot(registration_dx_px, registration_dy_px)` is above
-`registration_max_px`, or its `n_sources_snr_gt20` is above
-`snr_gt20_factor` times the run's median, or `|core_fraction|` is above
+`rapidpipe.foundation.gate.decide` reads the `job_metrics` of the set's
+own difference job and no other: it holds the set when that job's
+`usable_fraction` is below `usable_fraction_min` (lost sky), or its
+registration offset `hypot(registration_dx_px, registration_dy_px)` is
+above `registration_max_px`, or its `n_xsources_snr_gt20` (the kept
+positive xsources above PSF-fit S/N 20) is above `snr_gt20_fraction_max`
+times its `n_xsources_read_positive` (the positive SExtractor catalog's
+rows before the edge cut and the prefilter) when that catalog read at
+least `snr_gt20_min_read` rows, or `|core_fraction|` is above
 `core_fraction_max_abs`, or `|ring_fraction|` above
-`ring_fraction_max_abs`, once the run has `min_epochs` published
-differences; otherwise it sends. A metric the job could not compute
-holds nothing. The run's `[gate]` table holds 3.0, 0.025, 0.015 and 5,
-the healthy ranges the fixes measured across seven filters: the worst
-epoch's count was 2.6 times its run's median, the worst core 0.022;
+`ring_fraction_max_abs`; otherwise it sends. Every check applies from a
+run's first difference ({ref}`ruling <decision-gate-xsources-fraction>`;
+until 2026-12-04 the count was `n_sources_snr_gt20`, the PSF-fit
+sources', against 3.0 times the run's median, and nothing was held before
+the run had five published differences). A metric the job could not
+compute holds nothing. The run's `[gate]` table holds 0.32, above the
+0.288 that 3,794 recorded differences reach but for two epochs with 13
+and 33 times their run's bright count, and 100, the ruling's value;
+0.025 and 0.015,
+the healthy ranges the fixes measured across seven filters, the worst
+core 0.022;
 and 0.9 and 0.25 px (rapid PR 426), read on every recorded difference
 job: usable fraction healthy from 0.9385 (an SCA's reference coverage
 and mask, constant across its epochs) to 1.0, offset at most 0.123 px.
 The one recorded coverage failure, run 72's SCA 9 (its reference from
 another SCA's frames, 0.704), is held on the replay of every recorded
 set, and nothing healthy is. A held set is neither sent nor stamped, its reason
-names the metric and the value, and each loop pass reports the run's
-held sets as `held_sets`. Nothing is deleted, and there is no verb
+names the metric and the value, and `rapidpipe publish` reports the
+sets it found held as `held` (a `--local` loop pass reports them as
+`held_sets`). Nothing is deleted, and there is no verb
 that releases a held set. Every official set of the
 fixes' seven runs, 55 of them, was sent at these values; the footprint
 runs held one in 162 (ring fraction +0.016), and the 18 SCAs of one
@@ -922,13 +978,19 @@ The packet job sends its own set as its last act, once its publisher
 has loaded and bound it. `rapidpipe.foundation.publish_kafka.deliver`
 is the one send boundary: the gate answers first, and a held set goes
 nowhere. Otherwise one message per packet goes to the topic, keyed by
-the run's dataset, so a dataset's packets share a partition and keep
-their order, with the set and the source id in the `rapid-set` and
-`rapid-sid` headers. The value is a one-record Avro container, the
-set's container header with the packet's own block, so each message
-decodes on its own and carries its schema. There is no schema
-registry. The producer waits for every acknowledgement from all in-sync
-replicas, flushes once, and stamps the set's job with the time, the
+the packet set's job id, so a set's packets share a partition and keep
+their order while a run's sets spread over the topic's partitions, with
+the set and the source id in the `rapid-set` and `rapid-sid` headers.
+(Until 2026-12-03 the key was the run's dataset; a run then filled one
+partition and loaded one broker's leader.) The value is the alert in the Confluent
+wire format, as Rubin's alerts are sent: a zero byte, the schema version's
+id as a big-endian integer (`00.09` is 9), then the packet's Avro record
+without its schema ({ref}`the wire format <decision-message-wire-format>`).
+`rapid_alert_packet.deserialize_alert` reads it, finding the schema by its
+id among the files that package ships, so there is no schema registry
+service. The producer gzips its batches. The producer waits for every acknowledgement from all in-sync
+replicas, up to half an hour because packet jobs end in bursts that the
+brokers take minutes to drain, flushes once, and stamps the set's job with the time, the
 partition and the first and last offsets
 (`jobs.kafka_published_at`, `kafka_partition`, `kafka_first_offset`,
 `kafka_last_offset`). The producer is idempotent, so the broker drops
@@ -936,19 +998,25 @@ a retried batch's duplicate within one send; a set sent again (a rerun,
 the sweep) is a replay consumers tolerate, and nothing here is
 exactly-once.
 
-`rapidpipe publish --run <id>`, and the loop's publish in each pass,
-is the recovery sweep and the verb that publishes again: it takes every
-official, unstamped set whose job ended more than 300 s ago, through
-the same boundary. A set inside that window is its container's to send,
-is reported as `sets_waiting`, and holds the loop's drain. One call
+`rapidpipe publish --run <id>` is the recovery sweep and the verb that
+publishes again: it takes every official, unstamped set whose job ended
+more than about an hour ago, through the same boundary. A set inside
+that window is its container's to send and is reported as `waiting`.
+The loop does not sweep and does not wait for a send: a pass that sent
+sets one at a time held submission behind them (2026-12-03), so the
+sweep is run beside a loop, as its own process, by whatever starts the
+loop. One call
 opens one database connection and one producer and takes its sets one
-at a time, each flushed within 120 s; a set with a failed
+at a time, each flushed within half an hour; a set with a failed
 acknowledgement stays unstamped and the verb exits 70 naming it, and a
 flush that does not finish in time leaves its set and every later one
-unstamped and stops the call. A crash between the last acknowledgement
+unstamped and stops the call. Each set's Avro packet file, downloaded
+from the outbox, is removed from the call's download cache once read, so a
+long-running sweep's disk does not grow with the sets it sends; a set
+sent again is downloaded again. A crash between the last acknowledgement
 and the stamp offers the set again, so a consumer may see a packet
 twice; replay is allowed. A job killed between its database publish and
-its send, proven on a live run, is sent by the next pass. A set that
+its send, proven on a live run, is sent by the next sweep. A set that
 loses its binding before it is stamped is not offered.
 
 The cluster's bootstrap servers, the topic and the largest request the

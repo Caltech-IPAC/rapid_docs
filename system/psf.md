@@ -6,13 +6,14 @@
 of a dataset, from the CRDS ePSF reference the dataset's own L2 file
 names, and declares it as the science PSF. The reference image's PSF is
 not this stage's: the difference job measures it from the resampled
-reference it makes ({ref}`ruling <decision-reference-psf-measured>`).
+reference it makes ({ref}`ruling <decision-reference-psf-measured>`), or
+reads an imported set's ({ref}`ruling <decision-reference-psf-precomputed>`).
 Each image's PSF comes from that reference because it is
 the calibration's PSF and what flight data will carry
 ({ref}`ruling <decision-psf-from-epsf>`); a simulation's rendering PSF
 is not a product. The reduction from the ePSF to a pipeline PSF is new
 science with no `dev` original. The stage is `rapidpipe/stages/psf.py`
-on the pipeline repository's `rebuild` branch. The
+on the pipeline repository's `main` branch. The
 [foundation](foundation) page states the records it works within, the
 [stage contract](stage-contract) page what a stage is, and the
 [loop](loop) page when a job of it is submitted.
@@ -109,6 +110,7 @@ reference, or a file that names none, is accepted.
 |---|---|---|
 | `[psf] crds_server` | `https://roman-crds.stsci.edu` | the CRDS server the reference is fetched from, the public server by default |
 | `[psf] size` | 61 | the stamp's side in detector pixels, the `NAXIS1` of `dev`'s copied F146 science PSF |
+| `[psf] fit_model` | `"native"` | the model the PSF fits use: `"native"`, the science PSF; `"oversampled"`, the oversampled stamp the import keeps beside it, for SFFT's PSF-fit catalogs, the xsources and the packet's forced photometry ([difference](difference), [forced photometry](photometry)); flight's value, which `flight.toml` takes once its science PSFs are imported again with their companions ({ref}`ruling <decision-flight-psf-fit-oversampled>`) |
 | `[batch.memory_mib] psf` | 2,048 | the stage's memory ask on Batch |
 
 The focus, the spectral type, the position and the block are not
@@ -170,10 +172,12 @@ reference per filter and SCA.
   wider than that (second-moment width 1.10 pixels against the science
   image's 0.96 on F146 SCA 8), which left the core-and-ring residual at
   every star, so the difference job now measures the reference PSF
-  itself ([difference](difference)).
-- **A reference-file part in the `psfs` key.** The key is (dataset,
-  fid, sca, kind), with no reference name, because the simulation names
-  one ePSF per filter and SCA. A dataset whose files name two
+  itself, or reads an imported set's ([difference](difference)).
+- **A reference-file part in the science `psfs` key.** The science key is
+  (dataset, fid, sca, kind), with no reference name, because the
+  simulation names one ePSF per filter and SCA. A reference PSF's key
+  carries its set's name instead
+  ({ref}`ruling <decision-reference-psf-precomputed>`). A dataset whose files name two
   references for one filter and SCA would see its first intake refused
   on `EPSFREF`, and that refusal is what would earn the key change.
 - **The fetch.** Each job fetches the whole 178.6 MB reference for a

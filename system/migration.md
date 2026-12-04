@@ -4,7 +4,7 @@
 
 This page is for a team member who knows `dev` and reads notes, scripts
 or queries written against it. It says where each thing they used went
-on `rebuild`, why where a page records the reason, and what has no
+on `main`, why where a page records the reason, and what has no
 counterpart. The [foundation](foundation) page states the design these
 rows summarise; this page states no rule of its own.
 
@@ -73,7 +73,7 @@ page or ruling states why.
 |---|---|---|---|
 | `launchBunchOfReferenceImagePipelines.py`; `RefImages`, `RefImImages`, `RefImCatalogs`, `RefImMeta` | one `reference` job per dataset, field and filter; a 9100 px mosaic graded with `dev`'s status and InfoBits; `refimages`, `refimimages`, `refimcatalogs`; `RefImMeta` reduced to `nframes`, `cov5percent` and manifest metrics | changed | {ref}`a reference per dataset, field and filter <decision-chain-admission-order>`; [reference](reference) |
 | `STARTREFIMMJDOBS`, `ENDREFIMMJDOBS` | `[reference.selection] before_mjd` (a `--set` per run) and `min_frames`; an upper bound only | partial | {ref}`the reference bound by mjdobs <decision-reference-bound>` |
-| `DiffImMeta` (`scalefacref`, `dxrmsfin`, `nsexcatsources`, ...) | metrics in `jobs.manifest`, read through the `job_metrics` view and `scripts/inspect_run.py`; the quality gate reads them | changed | no recorded reason for the table's removal; {ref}`the gate on lost sky and misregistration <decision-gate-coverage-registration>` |
+| `DiffImMeta` (`scalefacref`, `dxrmsfin`, `nsexcatsources`, ...) | `diffimmeta`, one row per difference job, with the gate's numbers beside `dev`'s columns; the metrics also stay in `jobs.manifest`, read through the `job_metrics` view, which the quality gate reads | changed | {ref}`ruling <decision-diffimmeta>`; {ref}`the gate on lost sky and misregistration <decision-gate-coverage-registration>` |
 | `Sources` from the SFFT difference image's PSF-fit catalog (since 2026-04-20) | `sources` from SFFT's positive and negative PSF-fit catalogs with `dev`'s prefilter, `isdiffpos` the sign, as `dev` ({ref}`ruling <decision-negative-sources>`); ZOGY runs unless `run_zogy` is false, its catalogs kept as diagnostics; `diff_flavor`, which could publish ZOGY's, is retired ({ref}`ruling <decision-sfft-only-registered>`) | same | {ref}`the SFFT default <decision-sfft-default>`; {ref}`the HLWAS SFFT block <decision-hlwas-sfft-block>` |
 | `Sources`: every row above the prefilter | `[difference] max_sources = -1`, no cap: every row above the prefilter, as `dev`; a non-negative value keeps the brightest that many per sign by fluxfit over fluxerr, 0 none | same | {ref}`ruling <decision-negative-sources>` |
 | `[DATABASE_PREFILTER]` (`sumrat`, `rb`, aperture S/N), one section for both loaders | `sources`: `[difference.sources_database_prefilter]`, sumrat (0.4) with a 2 px edge, `rb` (0.0, as `dev`) and a PSF-fit S/N knob shipped `""` (no cut, as `dev`), both signs; `xsources`: `[difference.xsources_database_prefilter]`, all three as `dev` | partial | {ref}`dev's prefilter under sfft <decision-dev-prefilter>`; {ref}`separate thresholds <decision-sources-prefilter>` |
@@ -105,12 +105,12 @@ page or ruling states why.
 | exit codes 64 and above are errors | `rapidpipe/exitcodes.py`: 0, 1, 2, 64, 65, 69, 70, 75; a tool's nonzero exit fails the job with 70; a transient failure exits 75; `loop` exits 1 for a failed or refused job and 64 when its first pass admits nothing | changed | {ref}`a tool's nonzero exit fails the job <decision-tool-exit-checked>`; [stage contract](stage-contract.md#exit-codes) |
 | per-stage `.out` log files in `/work` | one `rapidpipe.log` line shape to stderr, in UTC, which Batch sends to CloudWatch | changed | no recorded reason; [observability](observability.md#the-line) |
 | test entries per date (`dev/*_tests.rst`) | `tests/unit`, `tests/db`, `tests/cli`; `scripts/validate_run.py` and `scripts/check_run.sh` per run | changed | no recorded reason |
-| branch from `dev`, pull request to `dev` | branch from `rebuild`, pull request to `rebuild`, green CI; a `ported-from:` pin on every ported module, and `scripts/science-drift.sh` listing unported `dev` commits | changed | {ref}`the dev-to-rebuild science flow <decision-science-flow>` |
+| branch from `dev`, pull request to `dev` | branch from `main`, pull request to `main`, green CI; a `ported-from:` pin on every ported module, and `scripts/science-drift.sh` listing unported `dev` commits | changed | {ref}`the dev-to-rebuild science flow <decision-science-flow>` |
 
 ## What has no counterpart
 
 The rebuild does none of the following. Each is a thing `dev` does
-that no stage, script or table on `rebuild` does today.
+that no stage, script or table on `main` does today.
 
 | `dev` | What it did | Why the rebuild does not |
 |---|---|---|
@@ -122,12 +122,12 @@ that no stage, script or table on `rebuild` does today.
 
 ## Schema
 
-Every product table on `rebuild` adds `job` and `dataset`; the rows
+Every product table on `main` adds `job` and `dataset`; the rows
 below do not repeat them. `dev`'s side is `rapidOpsTables.sql`,
 `rapidOpsSourcesTable.sql`, its migrations and the tables its scripts
-create per field; `rebuild`'s is `database/schema.sql` and the dated
+create per field; `main`'s is `database/schema.sql` and the dated
 files beside it. Where `dev` applies its migrations by hand as the
-database owner, a dated file on `rebuild` is applied by whoever merges
+database owner, a dated file on `main` is applied by whoever merges
 the pull request that adds it, from their own workstation, in one
 command in a rapid_systems checkout:
 `cloudformation/apply-dated-sql.sh <path to the dated file>`. It runs
@@ -153,7 +153,7 @@ a workstation whose role is not on that roster needs it added first.
 | `refimimages` | `refimimages`, `refimimages_official` | the same (`rfid`, `rid`) | |
 | `refimcatalogs` | `refimcatalogs`, `refimcatalogs_official` | kept: `rfcatid`, `rfid`, `cattype`, `filename`, `checksum`; dropped: `ppid`, `field`, `hp6`, `hp9`, `fid`, `svid`, `status`, `created`, `archivestatus`, `avid` | no recorded reason |
 | `diffimages` | `diffimages`, `diffimages_official` | dropped: `ppid`, `version`, `vbest`, `hp6`, `hp9`, `svid`, `avid`, `archivestatus`, `nalertpackets`; `rid` and `rfid` kept as lineage, not join keys | joins are on scientific keys ([foundation](foundation.md#why-it-is-this-way)) |
-| `diffimmeta` | metrics in `jobs.manifest`, the `job_metrics` view | `scalefacref`, `dxrmsfin`, `dyrmsfin`, `dxmedianfin`, `dymedianfin`, `nsexcatsources` are manifest metrics | no recorded reason |
+| `diffimmeta` | `diffimmeta`, `diffimmeta_official` | `dev`'s 12 columns with `job`; `nsexcatsources` both signs' SExtractor rows where `dev` counts the positive catalog's; `dxrmsfin` and `dyrmsfin` the measured RMS where `dev`'s code registers 0.0; added: `n_xsources_read_positive`, `n_xsources_prefiltered`, `n_xsources_snr_gt20`, `usable_fraction`, `registration_offset`, `core_fraction`, `ring_fraction`; written by each difference job from 2026-12-04, none backfilled | {ref}`ruling <decision-diffimmeta>` (until then manifest metrics only, no recorded reason) |
 | `psfs` | `psfs`, `psfs_official` | dropped: `version`, `vbest`; added: `kind` (`science` or `reference`) in the key | {ref}`the PSF kind <decision-psf-kind>` |
 | `sources` and its children `sources_<yyyymmdd>_<sca>` | `sources`, `sources_official` | `sid` numbered within the source set, keyed (job, sid), where `dev` draws it from `sources_sid_seq` ({ref}`ruling <decision-per-set-source-ids>`); dropped: `npix`; `rb`, `rblabel`, `sumrat`, `nneg`, `nbad` kept, nullable; position, fit and flag columns kept; `flags` bit 14 (16384) marks the bright-star footprint | a source is official when its set is ([foundation](foundation.md#why-it-is-this-way)); {ref}`dev's pixel columns <decision-pixel-columns-background>`; {ref}`the bright-star flag <decision-bright-star-flag>` |
 | `xsources` and its children | `xsources` and its children `xsources_<yyyymmdd>_<sca>` | `xsid` numbered within the source set, keyed (job, xsid), where `dev` draws it from `xsources_xsid_seq` ({ref}`ruling <decision-per-set-source-ids>`) | {ref}`xsources <decision-xsources>` |
