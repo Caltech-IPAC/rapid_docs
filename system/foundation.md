@@ -691,7 +691,7 @@ of the stage's process and of its largest child, which is how a
 toolkit binary's memory is seen; Batch itself reports no memory figure.
 
 Each commit that runs on Batch has its own image, tagged
-`rebuild-<sha>`, and its own `rapid-rebuild` job definition revision,
+`<commit>-<base8>`, and its own `rapid-pipeline` job definition revision,
 registered by the infrastructure repository's `rapidctl pipeline build`. A run's
 revision names the commit; a fix to the code is a new commit, a new
 image, and a new run whose jobs are submitted afresh, so the run and

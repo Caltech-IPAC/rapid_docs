@@ -60,7 +60,7 @@ the settings or the image change ([datasets](datasets)).
    NED_PREFIX=s3://roman-rapid-catalogs/ned/36.1_20260527_v2/  # the team's NED copy; NED-LVS is its lvs/
    SS_PREFIX=s3://roman-rapid-catalogs/ss/                   # the solar-system predictions' root, every day under it
    REV=<the 40-character sha of the image the job definition runs>
-   JOBDEF=rapid-rebuild:<n>                          # the revision registered for that image
+   JOBDEF=rapid-pipeline:<n>                         # the revision registered for that image
    ```
 
    The job definition revision comes from `rapid_systems`: `rapidctl
