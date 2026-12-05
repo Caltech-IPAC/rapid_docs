@@ -1694,7 +1694,8 @@ as "short":
 - **Forced rows grow with the chain**: about 300 per epoch at depth 2
   and 1,400 at depth 13, 3.2 million over SCA 8.
 - **Kafka**: about 30 packets a second per loop, one set at a time,
-  with up to six loops publishing together. The topic keeps seven days,
+  with up to six loops publishing together (the loop published then;
+  since rapid PR 680 each packet job sends its own set). The topic keeps seven days,
   unbounded by size.
 - **The checks.** The consumer check had read the topic from its
   beginning at about 40 messages a second, which made one run's check
