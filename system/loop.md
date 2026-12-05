@@ -202,7 +202,7 @@ jobs.
 To a process:
 
 ```sh
-kill -USR1 <the loop's pid>
+kill -USR1 "$LOOP_PID"   # the loop's process id
 ```
 
 To a loop run as a systemd unit, to the loop's process alone, so that a
