@@ -69,9 +69,9 @@ against a throwaway PostgreSQL 18. It takes about five minutes and needs
 each one:
 
 - **The pipeline image.** From any RAPID host, log in to the account's
-  container registry and pull a `rapid-pipeline:rebuild-<sha>` image.
+  container registry and pull a `rapid-pipeline:<commit>-<base8>` image.
   The fleet's instance roles carry the pull grant (`rapid_systems`
-  `cloudformation/rapid-ecr.yaml`).
+  `stacks/base.yaml`).
 - **The Gaia DR3 catalog.** The README gives the query that built the
   team's file. It runs inside the image against the public Gaia archive,
   so it needs no AWS access. The team's copy and its location are on

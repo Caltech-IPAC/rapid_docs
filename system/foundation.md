@@ -463,13 +463,13 @@ an archive export all read it without conversion.
 **The database is authoritative for bookkeeping.** Runs, failed jobs
 and official changes with their reasons live only in the database, and
 its backups are what protect them. rapid_systems keeps two (`main` at
-`067a425`, 2026-10-26): one crash-consistent EBS snapshot set of the
+`30bed06c`, 2026-12-05): one crash-consistent EBS snapshot set of the
 database's data and WAL volumes a day at 06:00 UTC, the newest 14 kept
-(`cloudformation/rapid-db-dlm.yaml`), and pgBackRest's continuous WAL
+(`stacks/base.yaml`), and pgBackRest's continuous WAL
 archive in S3 with a base backup each day at 07:30 UTC, full on Sundays
 and differential otherwise, the newest four fulls kept, for
-point-in-time restore (`cloudformation/rapid-db-backup-schedule.yaml`,
-`rpms/rapid-db-tools/pgbackrest.conf.in`; what it retains and how it
+point-in-time restore (`host/rootfs/usr/libexec/rapid/job/backup`,
+`host/rootfs/usr/share/rapid/pgbackrest.conf.in`; what it retains and how it
 fails, on [backups](backups)). Catalog rows can be reloaded
 from a job's Parquet; the bookkeeping cannot.
 
@@ -691,8 +691,8 @@ of the stage's process and of its largest child, which is how a
 toolkit binary's memory is seen; Batch itself reports no memory figure.
 
 Each commit that runs on Batch has its own image, tagged
-`rebuild-<sha>`, and its own `rapid-rebuild` job definition revision,
-registered by the infrastructure repository's release hooks. A run's
+`<commit>-<base8>`, and its own `rapid-pipeline` job definition revision,
+registered by the infrastructure repository's `rapidctl pipeline build`. A run's
 revision names the commit; a fix to the code is a new commit, a new
 image, and a new run whose jobs are submitted afresh, so the run and
 job records always name the code that ran. The new run, made live for
@@ -728,8 +728,7 @@ and `job_metrics` gains `container_seconds`, `batch_submissions`,
 `reclaims`, `hedges` and `lost_seconds`. Capturing EventBridge's
 two-minute interruption warning needs a CloudWatch Logs resource policy
 not yet granted, so a reclaim is seen today only as a job that ended
-unpublished. The first data points are under Measurements, below; the
-infrastructure repository's job-shape page holds the series.
+unpublished. The first data points are under Measurements, below.
 
 ## The thin chain
 

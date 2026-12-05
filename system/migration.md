@@ -101,7 +101,7 @@ page or ruling states why.
 | `dev` | `rebuild` | Status | Why |
 |---|---|---|---|
 | the `.ini` (`cdf/awsBatchSubmitJobs_launchSingleSciencePipeline.ini`) | `foundation-thin.toml`, a dataset overlay and `--set`, stored whole in `runs.settings` with `runs.layers` | changed | [foundation](foundation.md#runs); a dataset's quirk is a key on its overlay ([datasets](datasets)) |
-| `docker run -it --entrypoint bash` into the image, scripts by hand | `rapidpipe` from a Python environment; jobs on the Batch job definition `rapid-rebuild:<revision>`; the repository README's Getting started runs one epoch locally inside the pipeline image against a throwaway PostgreSQL 18 | changed | no recorded reason |
+| `docker run -it --entrypoint bash` into the image, scripts by hand | `rapidpipe` from a Python environment; jobs on the Batch job definition `rapid-pipeline:<revision>`; the repository README's Getting started runs one epoch locally inside the pipeline image against a throwaway PostgreSQL 18 | changed | no recorded reason |
 | exit codes 64 and above are errors | `rapidpipe/exitcodes.py`: 0, 1, 2, 64, 65, 69, 70, 75; a tool's nonzero exit fails the job with 70; a transient failure exits 75; `loop` exits 1 for a failed or refused job and 64 when its first pass admits nothing | changed | {ref}`a tool's nonzero exit fails the job <decision-tool-exit-checked>`; [stage contract](stage-contract.md#exit-codes) |
 | per-stage `.out` log files in `/work` | one `rapidpipe.log` line shape to stderr, in UTC, which Batch sends to CloudWatch | changed | no recorded reason; [observability](observability.md#the-line) |
 | test entries per date (`dev/*_tests.rst`) | `tests/unit`, `tests/db`, `tests/cli`; `scripts/validate_run.py` and `scripts/check_run.sh` per run | changed | no recorded reason |
@@ -130,9 +130,9 @@ files beside it. Where `dev` applies its migrations by hand as the
 database owner, a dated file on `main` is applied by whoever merges
 the pull request that adds it, from their own workstation, in one
 command in a rapid_systems checkout:
-`cloudformation/apply-dated-sql.sh <path to the dated file>`. It runs
-the file as `postgres` on the database host in one transaction and
-exits 0 only when the file applied; the order of the files and what a
+`bin/rapidctl db apply <environment> <path to the dated file>`. It runs
+the file as `postgres` on the database host and exits 0 only when the
+file applied; the order of the files and what a
 second application does are in the pipeline repository's
 `database/README.md` ({ref}`ruling <decision-operator-steps-uniform>`,
 {ref}`ruling <decision-additive-dated-files>`). Its authority is the
