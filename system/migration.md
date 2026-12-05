@@ -130,9 +130,9 @@ files beside it. Where `dev` applies its migrations by hand as the
 database owner, a dated file on `main` is applied by whoever merges
 the pull request that adds it, from their own workstation, in one
 command in a rapid_systems checkout:
-`cloudformation/apply-dated-sql.sh <path to the dated file>`. It runs
-the file as `postgres` on the database host in one transaction and
-exits 0 only when the file applied; the order of the files and what a
+`bin/rapidctl db apply <environment> <path to the dated file>`. It runs
+the file as `postgres` on the database host and exits 0 only when the
+file applied; the order of the files and what a
 second application does are in the pipeline repository's
 `database/README.md` ({ref}`ruling <decision-operator-steps-uniform>`,
 {ref}`ruling <decision-additive-dated-files>`). Its authority is the

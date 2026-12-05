@@ -88,7 +88,7 @@ checkout on `PYTHONPATH`. It reads:
   rapid-rebuild:R --query 'jobDefinitions[0].containerProperties.image'
   --output text` prints that revision's image, `…@sha256:<digest>`, and
   that digest is what the systems repository's
-  `release-hooks/promote` takes, so the build promoted is the build tested;
+  `rapidctl pipeline promote` takes, so the build promoted is the build tested;
 - `RAPIDPIPE_BATCH_JOB_NAME_PREFIX`: the Batch job name's prefix
   (default `rapid`);
 - the database: the `PG*` variables when set, else `RAPID_DB_SECRET_ID`
@@ -106,10 +106,6 @@ rapid-rebuild-production --status ACTIVE` prints. No model override is
 needed: from the build that reads the real-bogus model's bucket from the
 parameter `/rapid/rebuild/s3/inputs-bucket` on, a production run sets no
 `difference.rubrat.model_prefix`. Production moves only by
-`release-hooks/promote <sha256:digest>` of a build a scratch run has
-checked, which any Operator runs from their `rapid-power` session
-({ref}`ruling <decision-operators-promote>`; the systems repository's
-`cloudformation/release-hooks/README.md`).
-
-The systems repository's `docs/workstation-submission.md` covers
-submitting from a workstation.
+`rapidctl pipeline promote sha256:<digest>` of a build a scratch run has
+checked, which any Operator runs from an Operator host
+({ref}`ruling <decision-operators-promote>`).
