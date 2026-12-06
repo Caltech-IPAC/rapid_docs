@@ -49,6 +49,29 @@ A ruling that closes one goes under Rulings and its line leaves.
 
 ## Rulings
 
+(decision-infobitssci-gate)=
+**The difference job grades its difference into `diffimages.infobitssci`, and the quality gate holds a packet set when `infobitssci & [gate] fatal_infobitssci_bit_mask` is nonzero**: new, not `dev`'s (`dev` has no gate, and its `infobitssci` holds only bits 0 to 5). The bits, each set when its condition holds and none when its number could not be computed (thresholds in `[gate]`, shipped values in brackets):
+
+| Bit | Value | Set when |
+|---|---|---|
+| 0, 1 | 1, 2 | ZOGY's positive, negative SExtractor catalog was not made |
+| 2, 3 | 4, 8 | SFFT's positive, negative SExtractor catalog was not made |
+| 4, 5 | 16, 32 | the naive difference's positive, negative SExtractor catalog was not made |
+| 6 | 64 | the science image's global median `sciimage_gmedian` > `sciimage_gmedian_max` (1 DN/s) |
+| 7 | 128 | its global data scale `sciimage_gdatascale`, 0.5 × (p84 − p16), > `sciimage_gdatascale_max` (0.1 DN/s) |
+| 8 | 256 | the per cent of its finite pixels at or above `[difference.sci_image] saturation_level`, `sciimage_percentpixsat`, > `sciimage_percentpixsat_max` (10) |
+| 9 | 512 | its point-source FWHM `sciimage_fwhm` > `sciimage_fwhm_max` (5 arcsec) |
+| 10 | 1024 | its 5σ limiting magnitude (background noise and science PSF, `rapidpipe.science.limmag`) < `maglim_min` (22 mag) |
+| 11 | 2048 | SFFT's positive SExtractor catalog has fewer than `sfft_n_pos_sxcat_sources_min` (1000) rows |
+| 12 | 4096 | the resampled reference's PSF could not be measured |
+| 13 | 8192 | `usable_fraction` < `usable_fraction_min` (0.9) |
+| 14 | 16384 | `registration_px`, `hypot(registration_dx_px, registration_dy_px)`, > `registration_max_px` (0.25 px) |
+| 15 | 32768 | `n_xsources_snr_gt20` > `snr_gt20_fraction_max` (0.32) × `n_xsources_read_positive`, judged when that catalog read at least `snr_gt20_min_read` (100) rows |
+| 16 | 65536 | \|`core_fraction`\| > `core_fraction_max_abs` (0.025) |
+| 17 | 131072 | \|`ring_fraction`\| > `ring_fraction_max_abs` (0.015) |
+
+Bits 13 to 17 are the five checks the gate made before ({ref}`ruling <decision-gate-xsources-fraction>`), core and ring now apart, so the shipped mask, 253952, holds exactly them and the gate's answers are unchanged; the mask is to be tuned. The science image's median, data scale and saturated pixels are `fits_data_statistics_with_clipping` on the L2 image's finite pixels, in DN divided by its `EXPTIME`. Bits 0 to 5 change meaning: they were `dev`'s Photutils PSF-fit catalog outcomes and are now the SExtractor catalogs'. A SExtractor run that exits nonzero or writes no catalog now sets its bit and the job goes on, where it failed the job before; an SFFT sign with no catalog has no xsources. The bits are set before the `diffimages` row is written, so the job computes its quality metrics before it gzips its products. SFFT's difference image carries `INFOBITS` (`infobitssci`), `DBPID` (`diffimages.pid`), `JOBID` (the difference job) and `BIT00VAL` to `BIT17VAL`, each bit's value with its condition and threshold as a comment. Bit 12 needs the measurement, so the difference job now measures the resampled reference's PSF under every `[difference] reference_psf` mode: `"measured"` uses it, falling back to the `reference_psf_set`'s row when one is named and to the science PSF when none is, where too few stars failed the job before; `"science"` and `"precomputed"` measure it only for bit 12. `diffimmeta` gains `sciimage_gmedian`, `sciimage_gdatascale`, `sciimage_percentpixsat` and `sciimage_fwhm`, and `registration_offset` is renamed `registration_px`. A difference published before this carries only bits 0 to 5 (as Photutils outcomes), so the gate holds none of its sets. (Russ Laher, 2026-12-06)
+
 (decision-diffimmeta)=
 **`diffimmeta` is `dev`'s table again, one row written by each difference job, with the quality gate's numbers beside `dev`'s columns**: `dev`'s 12 columns by name and type (`rapidOpsTables.sql`, filled by `registerCompletedJobsInDB.py`), keyed by `pid`, with the difference's `job` beside them as on every product table, a child of the `diffimages` product and official with its binding (`diffimmeta_official`). The migration had moved its values to manifest metrics with no recorded reason. `dev`'s columns:
 - `field` is the difference image's (`diffimages.field`), and `hp6` and `hp9` are of that field's tessellation centre, as `dev` computes them from the sky tile's `ra0` and `dec0`.
