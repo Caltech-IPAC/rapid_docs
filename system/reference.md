@@ -50,19 +50,42 @@ is commissioning's (d586136b, ebd95254, debbc6e4), in
 Each step is a module of `rapidpipe.science.reference`:
 
 1. **Preparation.** Each frame's HDU 1 is divided by `EXPTIME` and
-   scaled to the filter's zero point by `10 ** (0.4 * (zprefimg -
-   ZPTMAG))`, with an uncertainty image from the gain and read-noise
-   model. With `[reference.awaicgen] use_nominal_zptmag` true, the
-   `ZPTMAG` in that factor is the filter's value in the run's
-   `[intake.nominal_zptmag]` table, not the frame's header value, so
-   every frame of a filter gets the same scale factor; a filter missing
-   from the table fails the job. The header value still feeds the grade's
-   `zptmag_rms` (bit 10). This is commissioning's override (687c93b2,
-   8a4a172d), for flight data whose per-frame calibration is still
-   settling ({ref}`decisions <decision-nominal-zptmag>`).
+   put on one surface-brightness scale, in effect multiplied by its
+   `photmjsr` rather than by `photmjsr` times its pixel area. An L2
+   image is already a surface brightness map, because the flat field
+   makes a uniform sky read the same DN/s in pixels of different size, so
+   the frames only need a common scale; the unit is the flux in one
+   mosaic pixel on the filter's zero point `zprefimg`. The factor is
+
+   `10 ** (0.4 * (zprefimg - ZPTMAG)) * A_mosaic / A`
+
+   where `A_mosaic` is the square of `[reference.awaicgen]
+   awaicgen_pixelscale_absolute` (0.11 arcsec). `ZPTMAG` is a
+   point-source zero point, so it carries a pixel area, and `A` is that
+   area. By default `ZPTMAG` is the frame's header value and `A` is the
+   frame's pixel solid angle at its reference pixel, the determinant of
+   its HDU 1 WCS's `CD` matrix. On flight files `A` matches
+   `meta.photometry.pixel_area`, the area in the frame's `ZPTMAG`, to
+   0.02%, so the factor is proportional to the frame's `photmjsr`. With
+   `[reference.awaicgen] use_nominal_zptmag` true, `ZPTMAG` is the
+   filter's value in the run's `[intake.nominal_zptmag]` table and `A`
+   is `[reference.awaicgen] nominal_pixel_area`, the pixel area those
+   nominal zero points refer to, so every frame of a filter gets the same
+   factor in every reference; a filter missing from the table fails the
+   job. A run body stored before `nominal_pixel_area` existed keeps
+   `dev`'s factor, `10 ** (0.4 * (zprefimg - ZPTMAG))`, with the
+   `awaicgen_pixelflux_scale_flag` 1 it stored. That is commissioning's override (687c93b2, 8a4a172d), for
+   flight data whose per-frame calibration is still settling
+   ({ref}`decisions <decision-nominal-zptmag>`). The header value still
+   feeds the grade's `zptmag_rms` (bit 10). The uncertainty image, from
+   the gain and read-noise model, is scaled by the same factor
+   ({ref}`decisions <decision-reference-surface-brightness>`).
 2. **awaicgen** coadds the prepared frames, tile-centred, at the
    `[mosaic]` geometry, into a mosaic with its coverage and uncertainty
-   maps.
+   maps. Its simple coadd is the overlap-weighted mean of the input
+   pixels, so the mosaic is in the inputs' unit, and with
+   `awaicgen_pixelflux_scale_flag` 0 awaicgen applies no area factor of
+   its own.
 3. **Measurements**: `cov5percent`, the median coverage and pixel
    uncertainty and the clipped image statistics, as `dev` computes them
    for `refimmeta`, which records them ({ref}`ruling <decision-refimmeta>`).
@@ -131,8 +154,9 @@ published and the job's files stay under its prefix. Commissioning ends
 such a job with exit 33, which the rebuild does not carry
 ({ref}`ruling <decision-coverage-held>`).
 
-`MAGZP` is the filter's zero point (26.863 for W146), which the
-[difference](difference) stage's gain matching reads from the file. The
+`MAGZP` is the filter's zero point (26.863 for W146) for flux in one
+mosaic pixel, which the [difference](difference) stage's gain matching
+reads from the file. The
 job fails when awaicgen or SExtractor leaves no output, or when the
 catalog has no source with a usable FWHM, where `dev` checks no exit
 code.
@@ -195,7 +219,7 @@ holds one subtable per `dev` ini section, with `dev`'s values:
 | `[reference.selection]` | `min_frames` 2, `max_frames` 25; `selection_type` `"nframes"` (`dev`'s rule) or `"coverage"`, with commissioning's `min_coverage_depth` 1, `min_coverage_fraction` 0.5, `max_coverage_depth` 4, `max_coverage_fraction` 1.0 and `coverage_estimate_tolerance` 0.05, which `"nframes"` ignores. The flight overlay sets `"coverage"` and `max_frames` 50 and keeps commissioning's committed 0.5; IMSS's req26 ran 0.4, which the side-by-side sets by `--set` ({ref}`ruling <decision-reference-coverage>`) |
 | `[reference.instrument]` | `sca_gain` 2.0, `sca_readout_noise` 9.4 |
 | `[reference.mosaic]` | `naxis1`, `naxis2` 9100 (`dev` 1518042b), `cdelt1` and `cdelt2` as `dev` writes them, `rotation` 0.0; an empty `ra_center` and `dec_center` take the tile centre from the closed-form tessellation |
-| `[reference.awaicgen]` | every awaicgen option `dev`'s launcher passes, the output names, and `zprefimg_<filter>` per filter with the scalar `zprefimg` 17.0 as fallback; `use_nominal_zptmag` false, commissioning's flag (8a4a172d): true scales each input by its filter's `[intake.nominal_zptmag]` value instead of its own `ZPTMAG` ([datasets](datasets): true in `flight.toml`); a run body stored before the flag has none and scales by `ZPTMAG` |
+| `[reference.awaicgen]` | every awaicgen option `dev`'s launcher passes, the output names, and `zprefimg_<filter>` per filter with the scalar `zprefimg` 17.0 as fallback; `awaicgen_pixelflux_scale_flag` 0 where `dev` passes 1, because the inputs already carry the mosaic pixel's area, and `nominal_pixel_area` 2.8440e-13 sr, the 0.11 arcsec pixel's, so the nominal factor is unchanged for zero points made for that pixel; the flight overlay sets 2.7185e-13 sr, the median `meta.photometry.pixel_area` over the 18 SCAs ({ref}`ruling <decision-reference-surface-brightness>`); `use_nominal_zptmag` false, commissioning's flag (8a4a172d): true scales each input by its filter's `[intake.nominal_zptmag]` value instead of its own `ZPTMAG` ([datasets](datasets): true in `flight.toml`); a run body stored before the flag has none and scales by `ZPTMAG` |
 | `[reference.sextractor_refimage]` | `dev`'s `SEXTRACTOR_REFIMAGE` section verbatim; its `sextractor_mag_zeropoint` 0.0 is replaced in the job's copy by `MAGZP` at run time ({ref}`ruling <decision-catalog-ab-zeropoints>`) |
 | `[reference.paths]` | the repository and tool configuration paths of the pipeline image, the tools on `PATH`, and `work_subdirectory` `ref` |
 | `[reference.psfcat]` | `enabled` false in the base, so the simulations' references are unchanged; true makes the PSF-fit catalog with the PSF `[difference] reference_psf` chooses. The finder's values are `dev`'s `PSFCAT_REFIMAGE`, `min_separation` 1.5 as the difference stage's; the flight overlay turns it on with `sharphi` 1.8 ({ref}`ruling <decision-reference-psfcat-sharphi>`) |
