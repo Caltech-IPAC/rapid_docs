@@ -79,7 +79,8 @@ Where the code says more than the doc string, or says something else:
   aperture, and the science flux is forced PSF photometry on the
   background-subtracted science image. The `ssMatch` record's own doc
   says "(stub)" as well; its fields are filled when the solar-system
-  match runs (`[packet] ss_match`, on in the shipped settings).
+  match runs (`[packet] ss_match`, on in the shipped settings), on kete
+  1.1.5 with the kernels the image carries ({ref}`ruling <decision-kete-1x>`).
 - A source triggers a packet when its SExtractor `FLAGS` are 0, of
   either sign, and at most `[packet] max_alerts` (2,000) packets are made
   per source set, the highest absolute S/N first. `psfFitFlags` is the
