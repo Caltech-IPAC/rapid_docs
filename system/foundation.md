@@ -933,21 +933,25 @@ and names the job's recorded inputs.
 ### The quality gate
 
 The gate decides whether an official packet set goes to the topic.
-`rapidpipe.foundation.gate.decide` reads the `job_metrics` of the set's
-own difference job and no other: it holds the set when that job's
-`usable_fraction` is below `usable_fraction_min` (lost sky), or its
-registration offset `hypot(registration_dx_px, registration_dy_px)` is
-above `registration_max_px`, or its `n_xsources_snr_gt20` (the kept
-positive xsources above PSF-fit S/N 20) is above `snr_gt20_fraction_max`
-times its `n_xsources_read_positive` (the positive SExtractor catalog's
-rows before the edge cut and the prefilter) when that catalog read at
-least `snr_gt20_min_read` rows, or `|core_fraction|` is above
-`core_fraction_max_abs`, or `|ring_fraction|` above
-`ring_fraction_max_abs`; otherwise it sends. Every check applies from a
-run's first difference ({ref}`ruling <decision-gate-xsources-fraction>`;
+`rapidpipe.foundation.gate.decide` reads `infobitssci` from the
+`diffimages` row of the set's own difference job and no other, and holds
+the set when `infobitssci & fatal_infobitssci_bit_mask` is nonzero
+({ref}`ruling <decision-infobitssci-gate>`, 2026-12-06). The difference
+job sets the bits before it writes that row, each against a `[gate]`
+threshold; the shipped mask, 253952, is bits 13 to 17, the checks the gate
+made on `job_metrics` until then: `usable_fraction` below
+`usable_fraction_min` (lost sky), the registration offset
+`hypot(registration_dx_px, registration_dy_px)` above
+`registration_max_px`, `n_xsources_snr_gt20` (the kept positive xsources
+above PSF-fit S/N 20) above `snr_gt20_fraction_max` times
+`n_xsources_read_positive` (the positive SExtractor catalog's rows before
+the edge cut and the prefilter) when that catalog read at least
+`snr_gt20_min_read` rows, `|core_fraction|` above `core_fraction_max_abs`,
+or `|ring_fraction|` above `ring_fraction_max_abs`. Every check applies
+from a run's first difference ({ref}`ruling <decision-gate-xsources-fraction>`;
 until 2026-12-04 the count was `n_sources_snr_gt20`, the PSF-fit
 sources', against 3.0 times the run's median, and nothing was held before
-the run had five published differences). A metric the job could not
+the run had five published differences). A number the job could not
 compute holds nothing. The run's `[gate]` table holds 0.32, above the
 0.288 that 3,794 recorded differences reach but for two epochs with 13
 and 33 times their run's bright count, and 100, the ruling's value;
