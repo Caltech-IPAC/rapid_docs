@@ -32,7 +32,8 @@ in this repository's history.
 | `official undo <group-id> [--who] --why` | Applies the inverse of a change group and prints the new group's id: the way to take a run's products out of official. It leaves the files, the rows and the run in place, and does not recall a packet already sent. The dataset does not take the run's files in again: the loop plans an intake for a file only when no intake job of the dataset is published for it, whatever the bindings, so `reprocess`, one file at a time, or a new dataset name is the way to process them again |
 | `reprocess --run N --stem STEM [--skip-intake] (--job-definition D [--job-queue Q] \| --local \| --dry-run) [--timeout S] [--interval S]` | Processes one L2 file of the run's dataset again: an intake, a difference and a packet job, or the difference and packet alone with `--skip-intake`, each recorded once the one before it is published and expecting the binding open on its key then, on Batch or here with `--local`; `--dry-run` prints the jobs and records none. Prints the jobs with their states, groups and refusals as JSON. The file must have an official `l2files` row read from `STEM` (exit 64 otherwise); a failed job or a binding refused under the live run stops the chain (exit 1), as does a job of the run already pending on the file or its key; a Batch job not ended within `--timeout` seconds (default 7000 per job) exits 2 and is left running. Under a run that is not live every job is an unbound candidate for a change group ({ref}`ruling <decision-reprocess-verb>`) |
 | `publish --run N [--settings FILE]` | Produces every official packet set of the run not yet stamped to the Kafka topic, stamping each once acknowledged; prints the counts |
-| `loop --run [--filters] [--scas] [--pointings] [--passes] [--exposures] [--programs] [--stems] [--mjd LO-HI \| --dates LO..HI] (--job-definition D [--job-queue Q] \| --local \| --dry-run) [--stage NAME] [--max-intake N] [--interval S] [--once]` | Admits what is new under the run's `[intake] source_root` for the selection and submits every ready job one stage forward on Batch, one summary line per pass, until a pass finds nothing new, pending or to submit; `--local` runs each job here instead, `--dry-run` prints the pass's plan and does nothing, `--stage` keeps one stage's. Every selection term is `all` when left out, and its help says whether it bounds the files taken in, the official rows, or both; a first pass that admits nothing exits 64 naming the term that admits no file. `--job-definition` stays required for Batch: a definition names its image by digest and one image is registered under several, so the tool cannot choose it from the run ([loop](loop)). Name it by a numbered revision, `rapid-rebuild:R`: a bare name is Batch's newest revision when the job is submitted, which a release registered meanwhile changes |
+| `loop --run [--filters] [--scas] [--pointings] [--passes] [--exposures] [--programs] [--stems] [--mjd LO-HI \| --dates LO..HI] (--job-definition D [--job-queue Q] \| --local \| --dry-run) [--stage NAME] [--max-intake N] [--interval S] [--once]` | Admits what is new under the run's `[intake] source_root` for the selection and submits every ready job one stage forward on Batch, one summary line per pass, until a pass finds nothing new, pending or to submit; `--local` runs each job here instead, `--dry-run` prints the pass's plan and does nothing, `--stage` keeps one stage's. Sent SIGUSR1 it drains on request: it submits nothing more but the packets of the differences already submitted and exits 2 ([loop](loop.md#draining-on-request)). Every selection term is `all` when left out, and its help says whether it bounds the files taken in, the official rows, or both; a first pass that admits nothing exits 64 naming the term that admits no file. `--job-definition` stays required for Batch: a definition names its image by digest and one image is registered under several, so the tool cannot choose it from the run ([loop](loop)). Name it by a numbered revision, `rapid-pipeline:R`: a bare name is Batch's newest revision when the job is submitted, which a release registered meanwhile changes |
+| `vpo run --hold [--once] [--interval S] [--patience S]` | The resident planner with its work off: passes `--interval` seconds apart (default 60), each making one connection to the database and one statement that reads no table, admitting no file, submitting no job and printing one summary line of JSON (`pass`, `at`, `seconds`, `held`, `admitted` and `submitted`, both 0, and `unreachable` with the reason when the database could not be reached), until SIGTERM or SIGINT, on which it finishes the pass in hand and exits 0. Exit 75 when no pass has reached the database for `--patience` seconds (default 900), and 69 without `--hold`: admission, the planner's work, is not built. It exists so the deployment's service, log and alarms stand first (rapid_systems, `rapid-vpo.service`); the loop stays the way a run is carried forward |
 | `exposure id --dataset D --name N` | Prints the `expid` the dataset holds for the exposure's name (the stem without its detector and file-kind suffix), assigning one when it has none: what the loop does for every file it takes in, for a hand-run `intake` or an `import` of an epoch ([exposure id](exposure-id)) |
 
 The stages the loop submits (`psf`, `intake`, `reference`, `difference`,
@@ -58,10 +59,10 @@ the [stage contract](stage-contract) page lists what `job run` returns.
 |---|---|
 | 0 | Success; also a job published under a run that is not live, the refusal on its row and on standard error |
 | 1 | A refused change group or a job published with its binding refused; `job wait` when a job failed; `loop`, `--once` included, when a job of the run failed or was published with its binding refused (a status 0 reference among them) |
-| 2 | `job wait`'s `--timeout` passed first |
+| 2 | `job wait`'s `--timeout` passed first; `loop` drained on request (SIGUSR1) with no failed or refused job, its selection unfinished |
 | 64 | Usage: every argparse parse failure (help exits 0), a missing run, job or group (the foundation's `NotFound`, no other lookup error), an unreadable file, `RAPIDPIPE_OUTPUTS_ROOT` unset, a database configuration error, and `loop` when its first pass finds no stem of the selection under the source root |
 | 65 | A declared input rejected by the stage reading it: difference, reference or import (`CommandExit: <reason>` on the row) |
-| 69 | Reserved; nothing in this build returns it |
+| 69 | Declared and not built: `vpo run` without `--hold` |
 | 70 | An unexpected error, logged with its traceback: a stage's own `KeyError` or `IndexError`, a missing dependency, a failed product write; a failed external tool (`ToolFailed`) |
 | 75 | A transient failure: the database unavailable or failing mid-query, a storage or AWS call throttled, timed out or unreachable; Batch retries it |
 
@@ -85,10 +86,10 @@ checkout on `PYTHONPATH`. It reads:
 - `RAPIDPIPE_BATCH_JOB_QUEUE`: the Batch job queue when `--job-queue` is
   not given; the job definition is always `--job-definition`, by a
   numbered revision. `aws batch describe-job-definitions --job-definitions
-  rapid-rebuild:R --query 'jobDefinitions[0].containerProperties.image'
+  rapid-pipeline:R --query 'jobDefinitions[0].containerProperties.image'
   --output text` prints that revision's image, `…@sha256:<digest>`, and
   that digest is what the systems repository's
-  `release-hooks/promote` takes, so the build promoted is the build tested;
+  `rapidctl pipeline promote` takes, so the build promoted is the build tested;
 - `RAPIDPIPE_BATCH_JOB_NAME_PREFIX`: the Batch job name's prefix
   (default `rapid`);
 - the database: the `PG*` variables when set, else `RAPID_DB_SECRET_ID`
@@ -100,16 +101,12 @@ A production run is a scratch run with two of these changed and nothing
 added. `RAPIDPIPE_OUTPUTS_ROOT` is `s3://roman-rapid-products/rapidpipe`:
 the production job role writes under that root and nowhere else, so a
 production run left on a scratch root fails at its first job's upload.
-`--job-definition` is `rapid-rebuild-production:P`, by its number, `P`
+`--job-definition` is `rapid-pipeline-production:P`, by its number, `P`
 the revision `aws batch describe-job-definitions --job-definition-name
-rapid-rebuild-production --status ACTIVE` prints. No model override is
-needed: from the build that reads the real-bogus model's bucket from the
-parameter `/rapid/rebuild/s3/inputs-bucket` on, a production run sets no
+rapid-pipeline-production --status ACTIVE` prints. No model override is
+needed: the pipeline reads the real-bogus model's bucket from the
+parameter `/rapid/pipeline/s3/inputs-bucket`, so a production run sets no
 `difference.rubrat.model_prefix`. Production moves only by
-`release-hooks/promote <sha256:digest>` of a build a scratch run has
-checked, which any Operator runs from their `rapid-power` session
-({ref}`ruling <decision-operators-promote>`; the systems repository's
-`cloudformation/release-hooks/README.md`).
-
-The systems repository's `docs/workstation-submission.md` covers
-submitting from a workstation.
+`rapidctl pipeline promote sha256:<digest>` of a build a scratch run has
+checked, which any Operator runs from an Operator host
+({ref}`ruling <decision-operators-promote>`).

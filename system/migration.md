@@ -45,7 +45,7 @@ page or ruling states why.
 |---|---|---|---|
 | the Virtual Pipeline Operator, `virtualPipelineOperator.py` | `rapidpipe loop` | changed | one verb run under a timeout from a host ([loop](loop)) |
 | `ingestL2FilesDaemon.py` (every N seconds under a lock file) | the loop's source-root listing and intake submission; no daemon, no lock file | changed | one verb run under a timeout from a host ([loop](loop)) |
-| the 18-stage chain, run by the VPO or by hand | `psf`, `intake`, `reference`, `difference` and `packet` as stages of the loop, each pass ending at the Kafka sweep | changed | the run model's database stages were retired with its schema ([stage contract](stage-contract.md#what-this-replaces)); [loop](loop.md#one-pass) |
+| the 18-stage chain, run by the VPO or by hand | `psf`, `intake`, `reference`, `difference` and `packet` as stages of the loop, each packet job sending its own set to the Kafka topic | changed | the run model's database stages were retired with its schema ([stage contract](stage-contract.md#what-this-replaces)); [loop](loop.md#one-pass) |
 | wait stages 2, 5 and 8, and the resubmit of infrastructure failures (`n_retry_failed_aws_batch_job`) | the loop's Batch reconcile with one automatic `-rerun`; Batch retries exit 75, which a transient failure exits with; `job wait` exits 0, 1 when a job failed, 2 on timeout | changed | {ref}`Batch retries exit 75 and nothing else <decision-batch-retry>`; custom retries given up on purpose ([foundation](foundation.md#why-it-is-this-way)) |
 | the open-loop high-water mark (latest `obsendtime` of a finished request) | the source-root listing against the dataset's published intakes and the run's intake jobs | changed | [loop](loop.md#the-selection) |
 | `STARTDATETIME`, `ENDDATETIME` | `--pointings`, `--passes`, `--filters`, `--scas`, or a source root of chosen files; no datetime range | changed | no recorded reason |
@@ -101,7 +101,7 @@ page or ruling states why.
 | `dev` | `rebuild` | Status | Why |
 |---|---|---|---|
 | the `.ini` (`cdf/awsBatchSubmitJobs_launchSingleSciencePipeline.ini`) | `foundation-thin.toml`, a dataset overlay and `--set`, stored whole in `runs.settings` with `runs.layers` | changed | [foundation](foundation.md#runs); a dataset's quirk is a key on its overlay ([datasets](datasets)) |
-| `docker run -it --entrypoint bash` into the image, scripts by hand | `rapidpipe` from a Python environment; jobs on the Batch job definition `rapid-rebuild:<revision>`; the repository README's Getting started runs one epoch locally inside the pipeline image against a throwaway PostgreSQL 18 | changed | no recorded reason |
+| `docker run -it --entrypoint bash` into the image, scripts by hand | `rapidpipe` from a Python environment; jobs on the Batch job definition `rapid-pipeline:<revision>`; the repository README's Getting started runs one epoch locally inside the pipeline image against a throwaway PostgreSQL 18 | changed | no recorded reason |
 | exit codes 64 and above are errors | `rapidpipe/exitcodes.py`: 0, 1, 2, 64, 65, 69, 70, 75; a tool's nonzero exit fails the job with 70; a transient failure exits 75; `loop` exits 1 for a failed or refused job and 64 when its first pass admits nothing | changed | {ref}`a tool's nonzero exit fails the job <decision-tool-exit-checked>`; [stage contract](stage-contract.md#exit-codes) |
 | per-stage `.out` log files in `/work` | one `rapidpipe.log` line shape to stderr, in UTC, which Batch sends to CloudWatch | changed | no recorded reason; [observability](observability.md#the-line) |
 | test entries per date (`dev/*_tests.rst`) | `tests/unit`, `tests/db`, `tests/cli`; `scripts/validate_run.py` and `scripts/check_run.sh` per run | changed | no recorded reason |
@@ -130,9 +130,9 @@ files beside it. Where `dev` applies its migrations by hand as the
 database owner, a dated file on `main` is applied by whoever merges
 the pull request that adds it, from their own workstation, in one
 command in a rapid_systems checkout:
-`cloudformation/apply-dated-sql.sh <path to the dated file>`. It runs
-the file as `postgres` on the database host in one transaction and
-exits 0 only when the file applied; the order of the files and what a
+`bin/rapidctl db apply <environment> <path to the dated file>`. It runs
+the file as `postgres` on the database host and exits 0 only when the
+file applied; the order of the files and what a
 second application does are in the pipeline repository's
 `database/README.md` ({ref}`ruling <decision-operator-steps-uniform>`,
 {ref}`ruling <decision-additive-dated-files>`). Its authority is the
@@ -153,7 +153,7 @@ a workstation whose role is not on that roster needs it added first.
 | `refimimages` | `refimimages`, `refimimages_official` | the same (`rfid`, `rid`) | |
 | `refimcatalogs` | `refimcatalogs`, `refimcatalogs_official` | kept: `rfcatid`, `rfid`, `cattype`, `filename`, `checksum`; dropped: `ppid`, `field`, `hp6`, `hp9`, `fid`, `svid`, `status`, `created`, `archivestatus`, `avid` | no recorded reason |
 | `diffimages` | `diffimages`, `diffimages_official` | dropped: `ppid`, `version`, `vbest`, `hp6`, `hp9`, `svid`, `avid`, `archivestatus`, `nalertpackets`; `rid` and `rfid` kept as lineage, not join keys | joins are on scientific keys ([foundation](foundation.md#why-it-is-this-way)) |
-| `diffimmeta` | `diffimmeta`, `diffimmeta_official` | `dev`'s 12 columns with `job`; `nsexcatsources` both signs' SExtractor rows where `dev` counts the positive catalog's; `dxrmsfin` and `dyrmsfin` the measured RMS where `dev`'s code registers 0.0; added: `n_xsources_read_positive`, `n_xsources_prefiltered`, `n_xsources_snr_gt20`, `usable_fraction`, `registration_offset`, `core_fraction`, `ring_fraction`; written by each difference job from 2026-12-04, none backfilled | {ref}`ruling <decision-diffimmeta>` (until then manifest metrics only, no recorded reason) |
+| `diffimmeta` | `diffimmeta`, `diffimmeta_official` | `dev`'s 12 columns with `job`; `nsexcatsources` both signs' SExtractor rows where `dev` counts the positive catalog's; `dxrmsfin` and `dyrmsfin` the measured RMS where `dev`'s code registers 0.0; added: `n_xsources_read_positive`, `n_xsources_prefiltered`, `n_xsources_snr_gt20`, `usable_fraction`, `registration_px` (named `registration_offset` until 2026-12-06), `core_fraction`, `ring_fraction`, and from 2026-12-06 `sciimage_gmedian`, `sciimage_gdatascale`, `sciimage_percentpixsat`, `sciimage_fwhm`; written by each difference job from 2026-12-04, none backfilled | {ref}`ruling <decision-diffimmeta>`, {ref}`ruling <decision-infobitssci-gate>` (until then manifest metrics only, no recorded reason) |
 | `psfs` | `psfs`, `psfs_official` | dropped: `version`, `vbest`; added: `kind` (`science` or `reference`) in the key | {ref}`the PSF kind <decision-psf-kind>` |
 | `sources` and its children `sources_<yyyymmdd>_<sca>` | `sources`, `sources_official` | `sid` numbered within the source set, keyed (job, sid), where `dev` draws it from `sources_sid_seq` ({ref}`ruling <decision-per-set-source-ids>`); dropped: `npix`; `rb`, `rblabel`, `sumrat`, `nneg`, `nbad` kept, nullable; position, fit and flag columns kept; `flags` bit 14 (16384) marks the bright-star footprint | a source is official when its set is ([foundation](foundation.md#why-it-is-this-way)); {ref}`dev's pixel columns <decision-pixel-columns-background>`; {ref}`the bright-star flag <decision-bright-star-flag>` |
 | `xsources` and its children | `xsources` and its children `xsources_<yyyymmdd>_<sca>` | `xsid` numbered within the source set, keyed (job, xsid), where `dev` draws it from `xsources_xsid_seq` ({ref}`ruling <decision-per-set-source-ids>`) | {ref}`xsources <decision-xsources>` |

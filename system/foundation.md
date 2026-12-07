@@ -463,13 +463,13 @@ an archive export all read it without conversion.
 **The database is authoritative for bookkeeping.** Runs, failed jobs
 and official changes with their reasons live only in the database, and
 its backups are what protect them. rapid_systems keeps two (`main` at
-`067a425`, 2026-10-26): one crash-consistent EBS snapshot set of the
+`30bed06c`, 2026-12-05): one crash-consistent EBS snapshot set of the
 database's data and WAL volumes a day at 06:00 UTC, the newest 14 kept
-(`cloudformation/rapid-db-dlm.yaml`), and pgBackRest's continuous WAL
+(`stacks/base.yaml`), and pgBackRest's continuous WAL
 archive in S3 with a base backup each day at 07:30 UTC, full on Sundays
 and differential otherwise, the newest four fulls kept, for
-point-in-time restore (`cloudformation/rapid-db-backup-schedule.yaml`,
-`rpms/rapid-db-tools/pgbackrest.conf.in`; what it retains and how it
+point-in-time restore (`host/rootfs/usr/libexec/rapid/job/backup`,
+`host/rootfs/usr/share/rapid/pgbackrest.conf.in`; what it retains and how it
 fails, on [backups](backups)). Catalog rows can be reloaded
 from a job's Parquet; the bookkeeping cannot.
 
@@ -677,9 +677,7 @@ retry within seconds, with no backoff, so what rides out a database
 outage is the connection's own retry inside each attempt: 300 s of
 connects with backoff, the Thursday window's reboot (178 s from PAUSE
 to the first login the restarted pooler accepted, in three windows)
-plus 120 s. The first refused connect logs the maintenance lock's
-holder once, so the job's log names the window run that closed the
-database. A job can still be resubmitted by hand,
+plus 120 s. A job can still be resubmitted by hand,
 the same Batch request again. Running the job records the job
 definition's image digest on the job row and beside it the instance
 type, read from the instance's metadata service when the attempt
@@ -691,8 +689,8 @@ of the stage's process and of its largest child, which is how a
 toolkit binary's memory is seen; Batch itself reports no memory figure.
 
 Each commit that runs on Batch has its own image, tagged
-`rebuild-<sha>`, and its own `rapid-rebuild` job definition revision,
-registered by the infrastructure repository's release hooks. A run's
+`<commit>-<base8>`, and its own `rapid-pipeline` job definition revision,
+registered by the infrastructure repository's `rapidctl pipeline build`. A run's
 revision names the commit; a fix to the code is a new commit, a new
 image, and a new run whose jobs are submitted afresh, so the run and
 job records always name the code that ran. The new run, made live for
@@ -728,8 +726,7 @@ and `job_metrics` gains `container_seconds`, `batch_submissions`,
 `reclaims`, `hedges` and `lost_seconds`. Capturing EventBridge's
 two-minute interruption warning needs a CloudWatch Logs resource policy
 not yet granted, so a reclaim is seen today only as a job that ended
-unpublished. The first data points are under Measurements, below; the
-infrastructure repository's job-shape page holds the series.
+unpublished. The first data points are under Measurements, below.
 
 ## The thin chain
 
@@ -936,21 +933,25 @@ and names the job's recorded inputs.
 ### The quality gate
 
 The gate decides whether an official packet set goes to the topic.
-`rapidpipe.foundation.gate.decide` reads the `job_metrics` of the set's
-own difference job and no other: it holds the set when that job's
-`usable_fraction` is below `usable_fraction_min` (lost sky), or its
-registration offset `hypot(registration_dx_px, registration_dy_px)` is
-above `registration_max_px`, or its `n_xsources_snr_gt20` (the kept
-positive xsources above PSF-fit S/N 20) is above `snr_gt20_fraction_max`
-times its `n_xsources_read_positive` (the positive SExtractor catalog's
-rows before the edge cut and the prefilter) when that catalog read at
-least `snr_gt20_min_read` rows, or `|core_fraction|` is above
-`core_fraction_max_abs`, or `|ring_fraction|` above
-`ring_fraction_max_abs`; otherwise it sends. Every check applies from a
-run's first difference ({ref}`ruling <decision-gate-xsources-fraction>`;
+`rapidpipe.foundation.gate.decide` reads `infobitssci` from the
+`diffimages` row of the set's own difference job and no other, and holds
+the set when `infobitssci & fatal_infobitssci_bit_mask` is nonzero
+({ref}`ruling <decision-infobitssci-gate>`, 2026-12-06). The difference
+job sets the bits before it writes that row, each against a `[gate]`
+threshold; the shipped mask, 253952, is bits 13 to 17, the checks the gate
+made on `job_metrics` until then: `usable_fraction` below
+`usable_fraction_min` (lost sky), the registration offset
+`hypot(registration_dx_px, registration_dy_px)` above
+`registration_max_px`, `n_xsources_snr_gt20` (the kept positive xsources
+above PSF-fit S/N 20) above `snr_gt20_fraction_max` times
+`n_xsources_read_positive` (the positive SExtractor catalog's rows before
+the edge cut and the prefilter) when that catalog read at least
+`snr_gt20_min_read` rows, `|core_fraction|` above `core_fraction_max_abs`,
+or `|ring_fraction|` above `ring_fraction_max_abs`. Every check applies
+from a run's first difference ({ref}`ruling <decision-gate-xsources-fraction>`;
 until 2026-12-04 the count was `n_sources_snr_gt20`, the PSF-fit
 sources', against 3.0 times the run's median, and nothing was held before
-the run had five published differences). A metric the job could not
+the run had five published differences). A number the job could not
 compute holds nothing. The run's `[gate]` table holds 0.32, above the
 0.288 that 3,794 recorded differences reach but for two epochs with 13
 and 33 times their run's bright count, and 100, the ruling's value;
@@ -1695,7 +1696,8 @@ as "short":
 - **Forced rows grow with the chain**: about 300 per epoch at depth 2
   and 1,400 at depth 13, 3.2 million over SCA 8.
 - **Kafka**: about 30 packets a second per loop, one set at a time,
-  with up to six loops publishing together. The topic keeps seven days,
+  with up to six loops publishing together (the loop published then;
+  since rapid PR 680 each packet job sends its own set). The topic keeps seven days,
   unbounded by size.
 - **The checks.** The consumer check had read the topic from its
   beginning at about 40 messages a second, which made one run's check

@@ -62,9 +62,9 @@ Three records hold everything about an attempt without CloudWatch:
   version, settings hash, resolved settings, scheduler metadata).
 
 Batch's log driver also sends the console stream to the CloudWatch log
-group named by the job definition. The rebuild's definitions use
+group named by the job definition. The job definitions `rapid-pipeline` and `rapid-pipeline-production` use
 `/rapid/batch/rapid-queue-prompt`, with one stream per job under the
-prefix `rebuild` or `rebuild-production`. The group keeps 14 days; the
+prefix `pipeline` or `pipeline-production`. The group keeps 14 days; the
 per-stage file and database retain the attempt's record for the run's
 lifetime. Nothing is shipped elsewhere, and the pipeline does not
 depend on CloudWatch.
@@ -182,13 +182,15 @@ parse the same stderr line written as one JSON object. This is proposed
 only and would add a second line shape.
 
 The systems repository's shell scripts currently log in three shapes:
-`lib.sh`'s timestamped stdout lines, thirteen copies of `fail()` in the
-operations scripts, and the release hooks' `<script>: message` on
-stderr. The proposed format matches `rapidpipe`'s:
+`ci/lib.sh`'s `[<UTC>] message` lines on stderr, its `PASS:` and `FAIL:`
+lines, and the `<script>: message` on stderr of a `fail()` or `die()`
+that each of eight scripts in `bin/` and `host/rootfs/usr/libexec/rapid/`
+defines for itself. The operations scripts and release hooks this
+proposal was written against no longer exist, and the JSON it would have
+left unchanged went with them. The proposed format matches `rapidpipe`'s:
 `<UTC> <script> <LEVEL> key=value
 message` on stderr through one formatter. Each script would keep its
-failure handling and stdout data. The migration markers and pins hook's
-JSON, which callers parse from stdout, would stay unchanged.
+failure handling and stdout data.
 
 CloudWatch's fourteen-day retention is shorter than a run's life. The
 per-stage file now covers the gap, so no retention change is proposed.

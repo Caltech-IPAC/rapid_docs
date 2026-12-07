@@ -3,9 +3,9 @@
 **Status: current**
 
 `rapidpipe loop` carries a selection of a live run's data from the
-source root to the Kafka topic. Each pass admits what is new, moves
-every ready epoch one stage forward, and ends by publishing what became
-official. It is one verb run under a timeout from a host, not a service
+source root to its packet sets, each of which its packet job sends to
+the Kafka topic. Each pass admits what is new and moves every ready
+epoch one stage forward; the loop sends nothing itself. It is one verb run under a timeout from a host, not a service
 and not a scheduler of its own. The [foundation](foundation) page
 states the records it reads and writes, and the
 [intake](intake) page the stage it starts with.
@@ -24,8 +24,9 @@ gets a job that derives one, and its files wait for it; a file nobody
 has taken in gets an intake job; a field with all its images taken in gets a
 reference; an image with a reference gets a difference; and each
 field's association and packets advance one epoch at a time, oldest
-first. At the end of every pass, whatever packet sets became official
-go to the topic. When a pass finds nothing new, nothing running and
+first. Each packet job sends its own set to the topic as its last
+act, and `rapidpipe publish --run`, run beside the loop, sends a set its
+job could not. When a pass finds nothing new, nothing running and
 nothing to submit, the selection is drained and the loop exits.
 
 ## Starting a night
@@ -60,11 +61,11 @@ the settings or the image change ([datasets](datasets)).
    NED_PREFIX=s3://roman-rapid-catalogs/ned/36.1_20260527_v2/  # the team's NED copy; NED-LVS is its lvs/
    SS_PREFIX=s3://roman-rapid-catalogs/ss/                   # the solar-system predictions' root, every day under it
    REV=<the 40-character sha of the image the job definition runs>
-   JOBDEF=rapid-rebuild:<n>                          # the revision the deploy hook printed for that image
+   JOBDEF=rapid-pipeline:<n>                         # the revision registered for that image
    ```
 
-   The job definition revision comes from `rapid_systems`: the release
-   hook registers one per image (`docs/deploying-a-change.md` there).
+   The job definition revision comes from `rapid_systems`: `rapidctl
+   pipeline build` registers one per image.
    The run records a code revision, not a job definition, so the
    revision is the loop's argument.
 
@@ -158,16 +159,62 @@ the settings or the image change ([datasets](datasets)).
    closed at a night's end: it stays live, admitting new files, until a
    new run of `flight` takes its place (Ben, 2026-11-14 07:17 UTC).
 
-**What the exit codes mean**, as on `rebuild` at `efc03fc6`:
+**What the exit codes mean**, as on `main` with the drain on request:
 
 | Code | `loop` | `job local` |
 |---|---|---|
 | 0 | the selection drained with no failed or refused job (or one `--once` pass saw none) | the job published; under a run that is not live, the refusal is on stderr and on its row |
+| 2 | it drained on request (SIGUSR1, [below](#draining-on-request)) with no failed or refused job; its last line on stderr gives the counts left unsubmitted. Start the loop again to take them up | not returned |
 | 1 | the run is stopped (`run stop`; who stopped it and why on stderr, nothing listed or submitted), or it drained around failed jobs, or jobs published with their binding refused. Each is named on stderr and in the last pass's `failed`, and the rest of the selection drained around them. Read the row's `refusal` (`rp job show <id>`), fix the cause, rerun with `rp job submit --job <id> --job-definition $JOBDEF`, then start the loop again | the job published but its binding was refused under a live run |
 | 64 | a usage error: the run does not exist, the selection cannot be parsed, its first pass found no file of the selection under the source root (named in the message: the term that admits no file, or the terms together with their counts, or the root and its reader), or the dataset lacks an official catalog for each switched-on match (Gaia, NED, NED-LVS, `ss`) when a packet job is due | the run or an input does not exist, or the arguments are wrong |
 | 65 | not returned | the stage rejected a declared input (difference, reference or import), `CommandExit: <reason>` on the row |
 | 70 | an unexpected error, traceback on stderr | the stage failed: an exception (a stage's own `KeyError` among them, with its traceback), or a tool's nonzero exit (`ToolFailed`, with the tool's name, code and last 20 lines on the row) |
 | 75 | a transient failure: the database was unavailable, or an AWS call was throttled or timed out. Start the loop again | the same; Batch repeats such a job on its own |
+
+## Draining on request
+
+A running loop can be asked to take nothing more in and finish what it
+has: send its process SIGUSR1. From that moment it submits no `psf`,
+`intake`, `reference` or `difference` job, the rest of a pass under way
+included (a submission already in flight completes), and reruns none of
+those whose container died: such a job is reported failed, as today.
+Every difference already submitted still gets its packet job when it
+publishes, however many passes later, and a difference or packet job
+whose container died is still rerun once, since it is work already
+taken on. Each pass from the signal on carries `"draining": true` and
+`left`, the work left out by stage: `intake` the files not taken in,
+`psf` and `reference` the jobs planned and not submitted, `difference`
+those planned and not submitted with the deferred ones. A pass before the
+signal carries neither.
+
+Once a draining pass finds nothing of the run pending and no packet job
+to submit, the loop exits 2, or 1 when a job of the run failed or was
+refused its binding, as a drain does; its last line on stderr says it
+drained on request and gives the counts left. Started again on the same
+run with no signal, the loop takes up what was left. A second SIGUSR1
+changes nothing. SIGTERM and SIGINT still end the loop at once, leaving
+what it submitted to run on and the packets of the differences that
+publish after it unsubmitted; `run stop` still ends the run's work on
+Batch at once. `--once`, `--stage` and `--dry-run` make one pass and do
+not take the signal as a drain; `--local` does, between or during its
+jobs.
+
+To a process:
+
+```sh
+kill -USR1 "$LOOP_PID"   # the loop's process id
+```
+
+To a loop run as a systemd unit, to the loop's process alone, so that a
+wrapper script or anything else the unit started is not signalled:
+
+```sh
+systemctl --user kill --kill-whom=main --signal=USR1 <unit>
+```
+
+The unit's main process must then be the loop itself (`exec` it from a
+wrapper script). `systemctl stop` sends SIGTERM and ends the loop at
+once, which is not a drain.
 
 ## The selection
 
@@ -276,8 +323,9 @@ carried, one job record typed per stage).
   its stage runs in this process under `RAPIDPIPE_OUTPUTS_ROOT`, and it
   is published. No job definition is given and no Batch client is made;
   the pass neither reconciles nor reruns. A packet job sends its own set
-  to the run's `[kafka]` endpoint as its last act, as under `job local`;
-  the pass's publish sweep is skipped. Nothing is ever pending between
+  to the run's `[kafka]` endpoint as its last act, as under `job local`,
+  and the pass reports `held_sets`, the run's unsent sets the quality
+  gate holds, and `sets_unsent`, the rest. Nothing is ever pending between
   local passes, so the next pass starts at once and `--interval` has no
   effect: passes repeat until one drains, or until a job fails, which
   holds its key as on Batch and ends the loop with exit 1 once the rest
@@ -296,7 +344,7 @@ a few stems, is the quickstart.
 A pass first asks Batch about the jobs it holds pending, then reads the
 source root's listing and one snapshot of the run's tables, decides
 every submission from them in a pure function, submits each through
-`job submit`'s path without waiting, and publishes.
+`job submit`'s path without waiting. It sends nothing to the topic.
 
 The listing covers only the selection. A source key's first seventeen
 characters name one observation, and an observation is one filter, but
@@ -378,17 +426,16 @@ Its order:
    catalog copies, the science PSF and the source set; the objects, their
    members, the forced window's images and the official packet sets'
    forced rows it reads as they stand when it runs, and records.
-6. **Kafka**: the recovery sweep. A packet job sends its own set as its
-   last act; the pass's `publish` takes only the official, unstamped
-   sets whose jobs ended more than 300 s ago and the quality gate does
-   not hold ([foundation](foundation), Publication to Kafka), on one
-   connection and one producer, one set at a time. A set inside the
-   window is reported as `sets_waiting` and keeps the pass from
-   draining; a held set is reported in `held_sets` with its metric and
-   value. `sets_late` counts the run's official sets stamped more than
-   300 s after their job ended, sent by a sweep rather than by their own
-   job, so a failing container send shows in every pass line after the
-   window. An idle pass opens no producer.
+6. **Kafka**: nothing. A pass sends nothing and does not wait for a
+   send: a packet job sends its own set as its last act. The recovery
+   sweep for a set whose job died before its acknowledgements is
+   `rapidpipe publish --run`, run beside the loop as its own process: it
+   sends the official, unstamped sets whose jobs ended more than
+   `SETTLE_S` (3,660 s) ago and the quality gate does not hold
+   ([foundation](foundation), Publication to Kafka), and reports the sets
+   still inside that window as `waiting`, those the gate holds as `held`,
+   and as `late` the run's sets stamped more than that window after
+   their job ended: sent by a sweep, not by their own job.
 
 A pass submits at most the run's `[batch] max_submissions_per_pass`
 (1,000), in stage order, and reports the rest as `deferred`: the
@@ -527,7 +574,8 @@ On SMDC, 2026-10-22, over the HLWAS simulation's F146 data:
   5.8 s; the listing itself is 95 requests and about 4 s.
 - **Submission** takes 0.17 to 0.3 s a job, two short transactions and
   one Batch request; 200 intakes went out in 34 s.
-- **A pass that publishes** about 52 packet sets took 251 to 274 s on
+- **A pass that publishes** (then; since rapid PR 680 a pass sends
+  nothing) about 52 packet sets took 251 to 274 s on
   the ramp, about 4.3 s a set and three connections a set, more than
   twice the interval. One connection and one flush per pass brings a
   publishing pass to two connections in all.
@@ -551,8 +599,8 @@ dataset and one loop each, all six at once:
   them; each job's read now backs off for minutes, with botocore's own
   retry setting, and none failed after. `--max-intake` is the lever on
   the burst.
-- **Publishing at depth sets the pace.** About 30 packets a second per
-  loop, one set at a time; a pass of 54 sets of about 205 packets took
+- **Publishing at depth set the pace** while the loop published (until
+  rapid PR 680). About 30 packets a second per loop, one set at a time; a pass of 54 sets of about 205 packets took
   about six minutes, so a chain of 13 or 14 advanced one link each six
   minutes on 54 fields at once, and about two minutes on 17.
 - **One failed job stops a loop**: it exits 1,

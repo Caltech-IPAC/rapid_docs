@@ -61,8 +61,13 @@ sub-pixel resampling kernel leaves the wings unchanged. When the run
 names a `reference_psf_set`, any measurement error, fewer than ten stars
 or another, falls back to the set's bound row, read as under
 `"precomputed"` ({ref}`ruling <decision-reference-psf-fallback>`). With no
-set named, fewer than ten stars stops the job with exit 65 and `refpsf: N
-stars, 10 needed` on the job row, and any other error fails it too. The stamp is published as `refimage_psf.fits.gz`, and the
+set named, any measurement error falls back to the science PSF, where
+until 2026-12-06 too few stars stopped the job with exit 65. Every
+measurement error sets `infobitssci` bit 12, and the job measures the
+resampled reference's PSF under `"science"` and `"precomputed"` too, using
+it only for that bit ({ref}`ruling <decision-infobitssci-gate>`); the
+manifest's `refpsf` record holds the measurement's `measured_stars` and
+`measured_sigma_px`, or its `measure_error`. The stamp is published as `refimage_psf.fits.gz`, and the
 manifest's `metrics` hold `refpsf_sigma_px`, `refpsf_stars`,
 `sci_psf_sigma_px` and `psf_centroid_offset_x_px` and `_y_px` (the
 reference stamp's centroid minus the science stamp's). On run 17's pass 4
@@ -274,12 +279,17 @@ plain FITS, or with ZOGY published, reads as before. Trimming and compressing ch
 packets of four epochs published both ways had byte-equal cutouts, 781
 of 781.
 
+SFFT's published difference image carries `INFOBITS`, its `infobitssci`;
+`DBPID`, its `diffimages.pid`; `JOBID`, the difference job; and
+`BIT00VAL` to `BIT17VAL`, each bit's value with its condition and the
+run's threshold as the comment ({ref}`ruling <decision-infobitssci-gate>`).
+
 The manifest declares these tables:
 
 | Table | Rows |
 |---|---|
-| `diffimages` | one, SFFT's positive difference image, keyed (dataset, expid, sca, fid); `rid`, `rfid`, `field`, `jd`, the centre and four corners, `infobitssci` (`dev`'s catalog-outcome mask, one bit per differencer and sign with no PSF-fit catalog), `infobitsref` (the reference's grade), `status` 1, the file's MD5 |
-| `diffimmeta` | one, keyed by `pid`: `dev`'s DiffImMeta columns (`field`, `hp6` and `hp9` of the field's centre, `fid`, `sca`, `nsexcatsources` (both signs' SExtractor rows before the prefilter), the gain match's `scalefacref`, `dxrmsfin`, `dyrmsfin`, `dxmedianfin`, `dymedianfin`) and the quality gate's numbers (`n_xsources_read_positive`, `n_xsources_prefiltered`, `n_xsources_snr_gt20`, `usable_fraction`, `registration_offset`, `core_fraction`, `ring_fraction`), each null when not computed ({ref}`ruling <decision-diffimmeta>`) |
+| `diffimages` | one, SFFT's positive difference image, keyed (dataset, expid, sca, fid); `rid`, `rfid`, `field`, `jd`, the centre and four corners, `infobitssci` (the difference's grade, bits 0 to 5 one per differencer and sign with no SExtractor catalog and bits 6 to 17 its quality checks, {ref}`ruling <decision-infobitssci-gate>`), `infobitsref` (the reference's grade), `status` 1, the file's MD5 |
+| `diffimmeta` | one, keyed by `pid`: `dev`'s DiffImMeta columns (`field`, `hp6` and `hp9` of the field's centre, `fid`, `sca`, `nsexcatsources` (both signs' SExtractor rows before the prefilter), the gain match's `scalefacref`, `dxrmsfin`, `dyrmsfin`, `dxmedianfin`, `dymedianfin`) and the quality gate's numbers (`n_xsources_read_positive`, `n_xsources_prefiltered`, `n_xsources_snr_gt20`, `usable_fraction`, `registration_px`, `core_fraction`, `ring_fraction`) and the science image's `sciimage_gmedian`, `sciimage_gdatascale` (DN/s), `sciimage_percentpixsat` (per cent) and `sciimage_fwhm` (arcsec), each null when not computed ({ref}`ruling <decision-diffimmeta>`, {ref}`ruling <decision-infobitssci-gate>`) |
 | `sources` | SFFT's positive and negative PSF-fit catalogs, as `dev`'s loader loads them, each row with its sign as `isdiffpos` and a negative row's `sid` numbered after the positive catalog's ids ({ref}`ruling <decision-negative-sources>`), mapped onto the `sources` columns exactly as the import maps `dev`'s, inside `dev`'s fit-position bounds, through `dev`'s database prefilter (below), then per sign the brightest `max_sources` by flux over its error (shipped -1, no cap, every source, as `dev`; 0 keeps none); `sumrat`, `nneg`, `nbad` and the real/bogus score from the catalog |
 | `objects` | the objects this job founded: one per accepted source that matched no object of its own field or a neighbouring field as the job read them, founded in the source's own field, its id the position hash of that source |
 | `memberships` | this epoch's matches, onto objects it read and onto those it founded: each with the source's offsets from the object's founding position and its flux, the membership's share of the object's sufficient sums |
@@ -398,7 +408,7 @@ value is new with the port or departs from `dev`:
 | `[difference.xsources_database_prefilter]` | `sumrat_prefilter_threshold` 0.4, `rb_prefilter_threshold` 0.0, `snr_prefilter_threshold` 5.0 | `dev`'s `[DATABASE_PREFILTER]`, the `xsources`' cuts and the selection of the xsources the PSF fits run on; `""` is no such cut |
 | `[difference.naive_diffimage] naive_diffimage_flag` | true | the naive subtraction runs, a diagnostic; false skips its image and catalogs, as `dev`'s |
 | `[difference.fake_sources] inject_fake_sources_flag` | false | fake-source injection is not ported; true is refused |
-| `reference_psf` | `"measured"` | the reference PSF the differencers are given: `"measured"`, from the resampled reference's stars; `"science"`, the science PSF for both images, for a field whose reference stars cannot be measured (the GBTDS bulge, [datasets](datasets)); or `"precomputed"`, the row of the run's `reference_psf_set`, `dev`'s static reference PSF as an option (flight) ({ref}`ruling <decision-reference-psf-precomputed>`) |
+| `reference_psf` | `"measured"` | the reference PSF the differencers are given: `"measured"`, from the resampled reference's stars; `"science"`, the science PSF for both images, for a field whose reference stars cannot be measured (the GBTDS bulge, [datasets](datasets)); or `"precomputed"`, the row of the run's `reference_psf_set`, `dev`'s static reference PSF as an option (flight) ({ref}`ruling <decision-reference-psf-precomputed>`); the resampled reference's PSF is measured under every mode, for `infobitssci` bit 12 ({ref}`ruling <decision-infobitssci-gate>`) |
 | `reference_psf_set` | `""` | the imported reference PSF set the run reads, by name; `"precomputed"` with none is refused at `run create` ({ref}`ruling <decision-precomputed-needs-set>`), and under `"measured"` a set named is the fallback ({ref}`ruling <decision-reference-psf-fallback>`) |
 | `[difference.statistics] clip_correction_seed` | 0 | seeds the clipped-statistics correction's random draw; negative is `dev`'s unseeded draw |
 
