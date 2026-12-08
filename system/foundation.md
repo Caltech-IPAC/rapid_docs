@@ -936,7 +936,9 @@ The gate decides whether an official packet set goes to the topic.
 `rapidpipe.foundation.gate.decide` reads `infobitssci` from the
 `diffimages` row of the set's own difference job and no other, and holds
 the set when `infobitssci & fatal_infobitssci_bit_mask` is nonzero
-({ref}`ruling <decision-infobitssci-gate>`, 2026-12-06). The difference
+({ref}`ruling <decision-infobitssci-gate>`, 2026-12-06; bits 18 to 21,
+the resampled reference's PSF, {ref}`ruling <decision-infobitssci-refpsf-bits>`,
+2026-12-08, are outside the shipped mask). The difference
 job sets the bits before it writes that row, each against a `[gate]`
 threshold; the shipped mask, 253952, is bits 13 to 17, the checks the gate
 made on `job_metrics` until then: `usable_fraction` below
