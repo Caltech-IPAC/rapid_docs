@@ -31,12 +31,14 @@ It reads two things from outside the record:
   context it was calibrated under, and `meta.ref_file.epsf`, the ePSF
   reference it names (`crds://roman_wfi_epsf_0276.asdf` for F146 on SCA
   8 of the HLWAS simulation, under context `roman_0046.pmap`);
-- that reference, fetched **by the name the file carries** (a RimTimSim
+- that reference, read **by the name the file carries** (a RimTimSim
   file names none, so for `[intake] reader = "rimtimsim"` the name is the
   dataset overlay's `[psf.epsf]` entry for the filter, and the file is
-  not read) from the
-  CRDS server in `[psf] crds_server`, at
-  `<server>/unchecked_get/references/roman/<name>`. There is no rmap
+  not read) from the pipeline's reference store (`[crds_store]`: the
+  `epsf/` prefix under `crds/` in the catalogs bucket, or a run's own
+  `[psf] epsf_cache` in its place). CRDS is not asked
+  ({ref}`ruling <decision-outside-data>`): a reference the store lacks
+  fails the job, naming the file and the store. There is no rmap
   match, no context lookup and no `crds` package: the file has already
   chosen its reference, and the stage takes that choice as given.
 
@@ -108,7 +110,7 @@ reference, or a file that names none, is accepted.
 
 | Setting | Value | Meaning |
 |---|---|---|
-| `[psf] crds_server` | `https://roman-crds.stsci.edu` | the CRDS server the reference is fetched from, the public server by default |
+| `[psf] epsf_cache` | empty | a run's own prefix holding the ePSF references by their CRDS names, read in place of `[crds_store]`'s `epsf/`; a location, so a run's `--set` only |
 | `[psf] size` | 61 | the stamp's side in detector pixels, the `NAXIS1` of `dev`'s copied F146 science PSF |
 | `[psf] fit_model` | `"native"` | the model the PSF fits use: `"native"`, the science PSF; `"oversampled"`, the oversampled stamp the import keeps beside it, for SFFT's PSF-fit catalogs, the xsources and the packet's forced photometry ([difference](difference), [forced photometry](photometry)); flight's value, which `flight.toml` takes once its science PSFs are imported again with their companions ({ref}`ruling <decision-flight-psf-fit-oversampled>`) |
 | `[batch.memory_mib] psf` | 2,048 | the stage's memory ask on Batch |
@@ -150,7 +152,9 @@ unmasked pixel defects, with noise accounting for essentially none. The
 derived PSF's lower count is a smaller PSF mismatch at the stars, not a
 cleaner image. It is within the factor of two the comparison allowed.
 
-**The job.** Alone on Batch: the reference fetched in 3.18 s, the
+**The job.** Measured when the stage fetched its reference from the CRDS
+server; it now reads the reference store, and these times are not
+remeasured. Alone on Batch: the reference fetched in 3.18 s, the
 calibrated file's metadata read in 2.05 s, the model built in 2.93 s,
 the reduction 0.12 s and the rows 0.26 s, 10.9 s in the container
 after a 186 s queue wait, at a peak of 302 MiB. The prefix holds 43.7
