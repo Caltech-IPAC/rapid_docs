@@ -136,8 +136,8 @@ Top-level alert record.
 | `cutoutDifference` | bytes, nullable | yes | FITS cutout of difference image (RICE-compressed) |
 | `cutoutScience` | bytes, nullable | yes | FITS cutout of science image (RICE-compressed) |
 | `cutoutReference` | bytes, nullable | yes | FITS cutout of reference image (RICE-compressed) |
-| `observation_reason` | string, nullable | no, always null | Reason for observation (e.g. survey, ToO) |
-| `target_name` | string, nullable | no, always null | Target name if targeted observation |
+| `observationReason` | string, nullable | no, always null | Reason for observation (e.g. survey, ToO) |
+| `targetName` | string, nullable | no, always null | Target name if targeted observation |
 
 ### The `diaSource` record
 
@@ -211,7 +211,7 @@ Individual source detection on a difference image.
 | `hp6` | int | yes | HEALPix index at nside=64 (order 6) |
 | `hp9` | int | yes | HEALPix index at nside=512 (order 9) |
 | `pid` | long | yes | Processing ID for difference image |
-| `observation_id` | string, nullable | yes | Roman observation ID; unique per Roman exposure |
+| `observationId` | string, nullable | yes | Roman observation ID; unique per Roman exposure |
 | `program` | int, nullable | yes | Roman program number (negative for simulations) |
 | `plan` | int, nullable | yes | Roman execution plan number |
 | `pass` | int, nullable | yes | Roman pass number |
@@ -242,7 +242,7 @@ Forced photometry measurement at a diaObject position.
 | `scienceFluxErr` | float, nullable | yes | Uncertainty in scienceFlux [nJy] |
 | `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on: the magnitude of 1 DN/s [mag] |
 | `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the measured position, a factor in the fluxes; null when the image has no map |
-| `midpointMjd` | double | yes | Mid-observation time of the measured exposure, as its L2 file gives it (UTC scale) [MJD] |
+| `midpointMjd` | double | yes | Mid-observation time of the measured exposure (UTC scale) [MJD] |
 | `timeProcessedMjd` | double | yes | Time measurement was processed (UTC scale) [MJD] |
 
 Declared but not in the schema: `timeWithdrawnMjd`.
@@ -367,7 +367,7 @@ Reference-image catalog source near the triggering source.
 
 ### The `nedMatch` record
 
-NED candidate host galaxy near the triggering source.
+NED object near the triggering source.
 
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
@@ -377,7 +377,7 @@ NED candidate host galaxy near the triggering source.
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the NED object, East of North [deg] |
 | `type` | string, nullable | yes | NED preferred object type (G, GPair, QSO, ...); null when NED has not classified the entry. |
-| `z` | float, nullable | yes | NED-preferred redshift; (see zFlag) |
+| `z` | float, nullable | yes | NED-preferred redshift (see zFlag) |
 | `zUnc` | float, nullable | yes | Uncertainty in z; null when NED gives none |
 | `zFlag` | string, nullable | yes | NED redshift code; leading 'S' (spectroscopic), 'P' (photometric), or 'M' (modeled) |
 
@@ -437,7 +437,7 @@ Gaia DR3 source near the triggering source, at its epoch.
 | `magRP` | float, nullable | yes | Mean integrated RP magnitude, Vega [mag] |
 | `bpRp` | float, nullable | yes | BP - RP colour [mag] |
 | `fluxOverErrG` | float, nullable | yes | Mean G flux divided by its error; low values at a given magnitude indicate variability |
-| `variable` | boolean | yes | Gaia phot_variable_flag is VARIABLE (false = not analyzed) |
+| `variable` | boolean | yes | Gaia phot_variable_flag is VARIABLE (false = constant or not analyzed) |
 | `nonSingleStar` | int | yes | Gaia non_single_star bit flags: 0 none, 1 astrometric binary, 2 spectroscopic binary, 4 eclipsing binary |
 | `inQsoCandidates` | boolean | yes | True if the source is in Gaia's quasar-candidates table |
 | `inGalaxyCandidates` | boolean | yes | True if the source is in Gaia's galaxy-candidates table |
