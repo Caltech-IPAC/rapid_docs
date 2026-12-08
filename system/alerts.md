@@ -117,6 +117,16 @@ Where the code says more than the doc string, or says something else:
   bright-footprint bit, `1 << 14`, is never set on these sources.
 - `psfCfit` is the fit's `cfit` value; the code gives it no meaning
   beyond the doc string's "PSF-fit chi parameter".
+- A `diaForcedSource`'s `psfFitFlags` is the forced fits' photutils mask,
+  the difference and science fits combined, with 65536 set when a fit
+  returned a non-finite flux or uncertainty. `pipelineVersion` is the
+  first 8 hex of the commit the image was built from
+  (`RAPID_SOURCE_REVISION`), null where that is unset. A `diaSource`'s
+  `programCategory` is the `surveys` table's `category` for its
+  exposure's program, as `survey` is its `program_title`: the L2 file's
+  `meta program category` (CCS, GAS, GI, CAL, COM, ENG, ...), and SIM
+  for the simulations' negative programs
+  ({ref}`ruling <decision-alert-provenance-fields>`).
 
 ### The `alert` record
 
@@ -125,7 +135,7 @@ Top-level alert record.
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
 | `schemaVersion` | string, nullable | yes | Version of the alert schema used to serialize this packet |
-| `pipelineVersion` | string, nullable | no, always null | Version of the RAPID pipeline that produced this alert (stub) |
+| `pipelineVersion` | string, nullable | in the pipeline image | Commit of the RAPID pipeline that produced this alert (null=not recorded) |
 | `diaSourceId` | long | yes | Identifier of the triggering diaSource |
 | `diaSource` | diaSource | yes | Triggering source detection |
 | `prvDiaSources` | array of diaSource, nullable | yes | Previous detections of the same object |
@@ -140,8 +150,8 @@ Top-level alert record.
 | `cutoutDifference` | bytes, nullable | yes | FITS cutout of difference image (RICE-compressed) |
 | `cutoutScience` | bytes, nullable | yes | FITS cutout of science image (RICE-compressed) |
 | `cutoutReference` | bytes, nullable | yes | FITS cutout of reference image (RICE-compressed) |
-| `observationReason` | string, nullable | no, always null | Reason for observation (e.g. survey, ToO) |
-| `targetName` | string, nullable | no, always null | Target name if targeted observation |
+
+Declared but not in the schema: `observationReason`, `targetName`.
 
 ### The `diaSource` record
 
@@ -224,6 +234,7 @@ Individual source detection on a difference image.
 | `visit` | int, nullable | yes | Roman visit number |
 | `exposure` | int, nullable | yes | Roman exposure counter within the visit |
 | `survey` | string, nullable | yes | Survey title of the program (null=program not associated) |
+| `programCategory` | string, nullable | yes | Category of the program, e.g. CCS=core community survey, COM=commissioning (null=program not associated) |
 
 Declared but not in the schema: `ssObjectId`, `timeWithdrawnMjd`, `trailFlux`, `trailFluxErr`, `trailLength`, `trailAngle`, `dipoleMeanFlux`, `dipoleFluxErr`, `dipoleLength`, `dipoleAngle`.
 
@@ -246,6 +257,7 @@ Forced photometry measurement at a diaObject position.
 | `scienceFluxErr` | float, nullable | yes | Uncertainty in scienceFlux [nJy] |
 | `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on [mag] |
 | `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the measured position (null=no map) |
+| `psfFitFlags` | long | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags, the difference and science fits combined (65536=non-finite fit) |
 | `midpointMjd` | double | yes | Mid-observation time of the measured exposure (UTC scale) [MJD] |
 | `timeProcessedMjd` | double | yes | Time measurement was processed (UTC scale) [MJD] |
 
