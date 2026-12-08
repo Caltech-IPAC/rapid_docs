@@ -26,13 +26,13 @@ if [ ! -d "$html" ]; then
   exit 1
 fi
 
-# 1. Navigation: index links to system/project/log.
+# 1. Navigation: index links to system/reference/project.
 r1a=0; grep -q 'href="system/index.html"' "$html/index.html" || r1a=1
 r1b=0; grep -q 'href="project/index.html"' "$html/index.html" || r1b=1
-r1c=0; grep -q 'href="log/index.html"' "$html/index.html" || r1c=1
+r1c=0; grep -q 'href="reference/index.html"' "$html/index.html" || r1c=1
 r1=1
 if [ "$r1a" -eq 0 ] && [ "$r1b" -eq 0 ] && [ "$r1c" -eq 0 ]; then r1=0; fi
-check "index.html links to system, project, log" "$r1"
+check "index.html links to system, reference, project" "$r1"
 
 # 2. system/index.html links to all design pages: derive the list from
 #    system/*.md excluding index.md, not a hard-coded string, so a new
@@ -58,7 +58,7 @@ done
 check "Status lines render as <strong>Status: ...</strong>" "$r3"
 
 # 4. Source available beside every built page: _sources/<docname>.md.txt
-#    exists, and system/specification.html links to its own source file
+#    exists, and system/index.html links to its own source file
 #    (the source link proper, not the edit-this-page button).
 r4=0
 while IFS= read -r -d '' pagemd; do
@@ -72,12 +72,12 @@ done < <(find . \
   \( -path ./_build -o -path ./.venv \) -prune -o \
   -name '*.md' -type f -print0)
 
-grep -o 'href="[^"]*"' "$html/system/specification.html" \
-  | grep -q '_sources/system/specification\.md\.txt"$' || {
+grep -o 'href="[^"]*"' "$html/system/index.html" \
+  | grep -q '_sources/system/index\.md\.txt"$' || {
     r4=1
-    echo "  system/specification.html does not link to its own _sources/system/specification.md.txt"
+    echo "  system/index.html does not link to its own _sources/system/index.md.txt"
   }
-check "every built page has a _sources/<docname>.md.txt and architecture links its own source" "$r4"
+check "every built page has a _sources/<docname>.md.txt and system/index links its own source" "$r4"
 
 # 5. llms.txt / llms-full.txt exist, and every link target in llms.txt
 #    resolves to an existing file under the output dir.
@@ -98,38 +98,7 @@ EOF_TARGETS
 fi
 check "llms.txt and llms-full.txt exist and llms.txt links resolve" "$r5"
 
-# 6. Blog posts: every log/*.md with `blogpost: true` (excluding
-#    log/index.md) has a built page, linked from log/archive.html; the
-#    log category page exists. atom.xml is reported as a note only.
-r6=0
-while IFS= read -r -d '' postmd; do
-  if [ "$postmd" = "./log/index.md" ]; then continue; fi
-  grep -q '^blogpost: *true' "$postmd" || continue
-  # A post carries date, author and category in its front matter.
-  for field in date author category; do
-    grep -qE "^$field: *[^ ]" "$postmd" || { r6=1; echo "  $postmd lacks front-matter field: $field"; }
-  done
-  docname="${postmd#./}"
-  docname="${docname%.md}"
-  pagehtml="$html/$docname.html"
-  [ -f "$pagehtml" ] || { r6=1; echo "  missing built page for $postmd: $docname.html"; }
-  rel="$(basename "$docname").html"
-  if [ -f "$html/log/archive.html" ]; then
-    grep -q "href=\"$rel\"" "$html/log/archive.html" || { r6=1; echo "  $docname.html not linked from log/archive.html"; }
-  fi
-done < <(find log -maxdepth 1 -name '*.md' -type f -print0)
-
-[ -f "$html/log/archive.html" ] || { r6=1; echo "  missing log/archive.html"; }
-[ -f "$html/log/archive/category/log.html" ] || { r6=1; echo "  missing log/archive/category/log.html"; }
-check "blog posts built and linked from log archive; log category page exists" "$r6"
-
-if find "$html" -name 'atom.xml' 2>/dev/null | grep -q .; then
-  echo "  NOTE: atom.xml present"
-else
-  echo "  NOTE: atom.xml not present"
-fi
-
-# 7. README.md did not become a page.
+# 6. README.md did not become a page.
 r7=0
 if [ -f "$html/README.html" ]; then r7=1; fi
 check "README.html was not built" "$r7"

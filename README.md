@@ -1,12 +1,13 @@
 # rapid_docs
 
 The public documentation site for RAPID (Roman Alerts Promptly from Image
-Differencing), built with [Sphinx](https://www.sphinx-doc.org/), the
-[MyST parser](https://myst-parser.readthedocs.io/), and
-[ABlog](https://ablog.readthedocs.io/), hosted on Read the Docs.
+Differencing), built with [Sphinx](https://www.sphinx-doc.org/) and the
+[MyST parser](https://myst-parser.readthedocs.io/), hosted on Read the
+Docs.
 
-Which repository holds which statement about RAPID is stated in the
-specification: `system/specification.md`.
+This branch is the slim, science-only site: the System section
+describes what the pipeline does to the data, for one dataset of flight
+images, without implementation or operations detail.
 
 ## Building and checking locally
 
@@ -32,15 +33,10 @@ account, with individual maintainers added on top.
 ## Maintaining
 
 - Sections hold pages only when they have content; no placeholders.
-- A post is a file under `log/` with `blogpost`, `date`, `author` and
-  `category` front matter; posts are never revised after publication.
-- `system/` is the design corpus itself, edited here and nowhere else.
-  A design change is a pull request against these pages; each page or
-  section keeps its status line current. Open design
-  questions are issues in the repository they concern (the pipeline
-  repository for code, science and interfaces; the infrastructure
-  repository for hosting, fleet and CI); a page may list its open
-  points briefly, and the discussion lives in the issue.
+- `system/` holds one page per science step (`intake`, `reference`,
+  `difference`, `photometry`, `alerts`). A page states methods and the
+  values a reader of the data needs, in prose, with no setting names,
+  table names or commands. Each page keeps its status line current.
 - Dependencies are pinned exactly in `requirements.in` and resolved to
   `requirements.txt` with `uv pip compile requirements.in -o
   requirements.txt --python-version 3.12 --generate-hashes`.

@@ -2,9 +2,7 @@
 
 RAPID is a Project Infrastructure Team of the Nancy Grace Roman Space
 Telescope mission, based at Caltech. The Principal Investigator is Mansi
-Kasliwal. The team owns the pipeline's design, with no lead role
-({ref}`ruling <decision-authority>`). Opening team communication
-about the rebuild is one person's role, Ben Rusholme's today.
+Kasliwal. The team owns the pipeline's design, with no lead role.
 
 | Name | ORCID |
 |---|---|

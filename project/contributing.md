@@ -17,6 +17,4 @@ are the ones the repository's README lists for a local build: the
 public-safety scan, the warnings-as-errors build, the link check, and
 the acceptance script. Every pull request gets a preview build.
 
-Reference pages are updated in place; posts are never revised after
-publication. A correction to something a post said goes into the
-reference page it concerns.
+Pages are updated in place as the pipeline changes.

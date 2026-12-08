@@ -17,11 +17,10 @@ for the entire time-domain astronomy community.
 RAPID project infrastructure team acknowledges NASA support under award
 80NSSC24M0020 (program NNH22ZDA001N-ROMAN).
 
-This site is the public reference for RAPID. Reference pages are
-updated in place: the System section states the design target the
-pipeline is built to, and the Products section, when it exists, states
-what is available. Posts in the log are dated and never revised. The
-site is being built up section by section.
+This site is the public reference for RAPID. The System section
+describes what the pipeline does to a Roman image on its way to an
+alert, the Reference section describes its outputs, and the Project
+section the team. Pages are updated in place as the pipeline changes.
 
 ```{toctree}
 :hidden:
@@ -29,5 +28,4 @@ site is being built up section by section.
 system/index
 reference/index
 project/index
-log/index
 ```

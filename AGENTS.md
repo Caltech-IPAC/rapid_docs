@@ -1,9 +1,7 @@
 # Writing this site as an agent
 
 This file is for any language model drafting or revising a page in this
-repository. The specification, `system/specification.md`, is the design
-authority and states where things go. This file adds what the
-specification cannot: the ways generated prose gives itself away, and
+repository. It states the ways generated prose gives itself away, and
 how to use a style guide as a calibration rather than a cage. Build and
 check commands are in the README.
 
@@ -195,46 +193,21 @@ on anything outside it.
 
 ## The system section
 
-`system/` holds one page per register: `specification.md` is the design
-authority; `decisions.md` records the team's rulings; `foundation.md`
-and `stage-contract.md` are the two model pages everything else builds
-on, and `foundation.md` governs where an older page still describes the
-retired run model; each pipeline stage has its own page (`reference`,
-`difference`, `intake`, `psf`, `load`, `maintain`, `crossmatch`, `statistics`,
-`finalize`, `alerts`, `prune`, `export`); `photometry.md` is not a
-stage page, since the rebuild carries no photometry stage, and holds
-the forced-photometry note instead; `tool.md`, `loop.md` and
-`observability.md` cover the mechanisms that run stages rather than a
-stage itself; and
-`operations.md` holds operations proposals still open. Dated reviews go
-in the log, not in `system/`. `index.md`'s table is the map: its Scope
-column names what each page owns, and a page's own content should never
-drift from that line.
+On this branch `system/` describes the science of the pipeline for one
+dataset of flight images, one page per step: `intake.md`,
+`reference.md` (with the reference PSF), `difference.md` (with the
+science PSF, detection, association and the quality checks),
+`photometry.md` and `alerts.md` (with the packet's field tables).
+`index.md`'s table is the map: its Covers column names what each page
+owns, and a page's own content should not drift from that line.
 
-A ruling goes on `decisions.md` as one dated line with its author's
-name, and the page that governs the decision states the rule itself, in
-its own prose and in the present tense, in the same pull request as the
-code it rules on. The page does not narrate who ruled or when; where the
-attribution matters it cites the decision's target on `decisions.md`.
-A page that only points at where a ruling lives, without the rule's own
-content, has not recorded it. A table or a command surface is stated on
-one page and pointed at from the others.
+A page states methods, choices and the numbers a reader of the data
+needs, in prose. Setting names, database tables, commands, job and run
+mechanics, and operations stay out. Where the pipeline offers several
+options, the page describes the one in use and says in a sentence why,
+without listing the others' configuration. A value or a method is
+stated on one page and pointed at from the others.
 
-The specification's "Not decided here" list, and each page's own, hold
-open questions, not permanent fixtures. A bullet leaves the list only
-when some page states the decision that closes it and `decisions.md`
-records the ruling; removing a bullet without a page deciding it is not
-maintenance, it is losing the question. A page may narrow a bullet it
-does not fully close, and should say so, pointing at the page that
-narrowed it, rather than leave the specification's wording stale beside
-a page that has moved past it.
-
-Status lines: **DRAFT** is a page that is itself unfinished, carries
-rulings it calls pending, or in part describes the run model the
-foundation replaced; **current** is a page read against the code at
-the tip that describes it; **retired** is the record of a stage
-retired from `rebuild`; **STUB** is a page for
-a stage that is declared, with its contract and settings fixed, but not
-yet ported; **ADOPTED** is normative and used for nothing in this
-rebuild yet, since the team's review at the SMDC cutover is what grants
-it, page by page.
+Every system page carries a status line. **DRAFT** is a page not yet
+reviewed by the team; **current** is a page the team has read against
+the pipeline's behaviour.

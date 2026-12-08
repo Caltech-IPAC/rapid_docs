@@ -1,19 +1,14 @@
 # Sky tiling
 
-Read from the pipeline's `rebuild` branch at commit `ce36bb4a`
-(2026-11-30): `database/modules/utils/roman_tessellation.py`, the
-tessellation's one source, and `rapidpipe/products/spatial.py`. The
-numbers below were computed with those two modules.
-
 RAPID divides the sky into fixed tiles and calls each one a field. A
 field is the unit the pipeline works in: a reference image is made per
 field and filter, centred on the field's tile, and a source is
 associated against the objects of the field it falls in and of that
-field's neighbours. Every L2 image and difference image row carries the
-`field` its centre falls in, and every source and packet the `field` of
-the source's own position. An L2 image also lists in `overlapfields`
-every field that the image, less a 25-pixel border, overlaps; a field's
-reference is coadded from the L2 images that list it.
+field's neighbours. Every L2 image and difference image carries the
+`field` its centre falls in, and every detection and alert the `field`
+of the detection's own position. An L2 image also lists every field
+that the image, less a 25-pixel border, overlaps, and those lists
+decide which images a reference can be built from.
 
 ## The tiles
 
@@ -32,7 +27,7 @@ within 0.03 per cent, about 23.6 square arcminutes.
 | edge of the equatorial belt, dec 41.8° | 512 | 4,096 | 6.00 arcmin | 3.93 arcmin |
 | equator | 1,024 | 4,096 | 4.48 arcmin | 5.27 arcmin |
 
-A tile's identifier, `rtid`, is the `field` value. Tile 1 is the north
+A tile's identifier is the `field` value. Tile 1 is the north
 polar cap, above declination 89.954315°; tiles 2 onwards run ring by
 ring from north to south and, within a ring, eastward from right
 ascension 0, so the first tile of each ring straddles RA 0; tile
@@ -47,7 +42,7 @@ of neighbours around it.
 
 ## HEALPix indexes
 
-Beside the field, rows carry `hp6` and `hp9`, the nested HEALPix
+Beside the field, images, detections and alerts carry `hp6` and `hp9`, the nested HEALPix
 indexes of the position at order 6 (NSIDE 64, about 0.84 square degrees
 a pixel) and order 9 (NSIDE 512, about 47.2 square arcminutes), for
 queries by HEALPix region.
