@@ -1,9 +1,5 @@
 # Project
 
-This section states who the team is and how to reach it, how the project
-is run, and how to contribute. Citation and policy pages follow when
-they have content.
-
 ## Licences
 
 The text of this site is licensed under

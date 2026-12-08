@@ -1,186 +1,231 @@
-# Image differencing
+# Image Differencing
 
 **Status: DRAFT**
 
-The difference step subtracts a field's reference image from one new
-image, finds what changed, measures and scores each detection, and
-groups detections at one position into an object. Its inputs are the
-image as [intake](intake) left it, the [reference](reference) of the
-image's field and filter with its coverage and uncertainty maps and its
-catalog, the science PSF and the reference PSF.
+In the image-differencing step, the reference image for a given sky tile
+is subtracted from a science image, sources are detected on the
+resulting difference image, each detection is measured and scored, and
+detections at the same sky position are associated with an object. The
+inputs are the science image from the [intake](intake) step, the
+[reference image](reference) for the sky tile and filter of the science
+image along with its coverage map, uncertainty image and catalog, the
+science-image PSF and the reference-image PSF.
 
-## The science PSF
+There are difference-image products from three different methods: SFFT,
+ZOGY, and naive (simple science image minus reference image). Only the
+SFFT difference image is used for source detection and alert production.
 
-The science PSF comes from a precomputed PSF library, with one
-effective PSF per filter and detector. Each has two forms.
+## The Science PSF
+
+The science-image PSF is taken from a precomputed PSF library, which has
+one effective PSF per filter and SCA. Each PSF is available in two
+forms.
 
 The **oversampled** form is the effective PSF at three times the
-detector's sampling. Every PSF fit to a single source uses it: the fit
-at each detection, the PSF-fit catalogs and forced photometry. An
-oversampled model lets the fit follow where the source sits within its
-pixel.
+sampling of the SCA pixels. It is used for all PSF fits to individual
+sources, namely the fit at each detection, the PSF-fit catalogs and
+forced photometry. With an oversampled model, the fit can account for
+the position of the source within its pixel.
 
-The **phase-averaged** form is the same PSF at detector sampling,
-averaged over the sub-pixel positions of a field's stars. It is the PSF
-of the image as a whole: the subtraction methods use it, and it is the
-PSF of the published difference image.
+The **phase-averaged** form is the same PSF at the sampling of the SCA
+pixels, averaged over the sub-pixel positions of the stars in a field.
+It is the PSF of the image as a whole. It is the PSF used by the
+image-differencing methods, and it is the PSF of the SFFT difference
+image.
 
-The two are used for different jobs because a single source has one
-sub-pixel position, which an average does not describe. On flight
-frames with injected sources, fits with the phase-averaged PSF read 2%
-to 4.5% high on bright sources, and fits with the oversampled PSF
-returned 0.99 to 1.01 of the injected flux. The injected sources were
-drawn from the oversampled PSF, which favours it, so real stars are the
-independent test: their reduced chi-square was 1.0 to 1.4 up to S/N 100
-with the oversampled PSF against 1.5 to 3.7 with the phase-averaged
-one, and 2.4 to 3.2 against 18 to 19 at S/N 100 to 300.
+The two forms are used for different purposes because an individual
+source has a single sub-pixel position, which is not represented by an
+average. The following results were obtained for flight science images:
 
-## Preparing the two images
+| Test | Phase-averaged PSF | Oversampled PSF |
+|---|---|---|
+| Recovered flux of bright injected sources, relative to injected flux | 1.02 to 1.045 | 0.99 to 1.01 |
+| Reduced chi-square of real stars, up to S/N of 100 | 1.5 to 3.7 | 1.0 to 1.4 |
+| Reduced chi-square of real stars, S/N of 100 to 300 | 18 to 19 | 2.4 to 3.2 |
 
-The new image is converted to DN/s, with an uncertainty image from a
-gain and read-noise model. A SExtractor catalog of it gives the FWHM of
-its point sources, with magnitudes on the image's AB zero point.
+Note that the injected sources were generated from the oversampled PSF,
+which favors that form, and so the real stars are the independent test.
 
-The reference mosaic, its coverage map and its uncertainty map are
-resampled onto the new image's pixel grid with SWarp. The background of
-the new image and of the resampled reference is then estimated and
-subtracted.
+## Preparation of the Images
 
-Gain matching puts the reference on the new image's flux scale and
-measures the residual shift between the two. It matches the SExtractor
-catalogs of the two images and takes the reference's scale factor from
-the matched sources' fluxes and the shift from their median position
-offsets, using the new image's zero point and the mosaic's. With too
-few matched sources it falls back to the ratio of the zero points and
-no shift. The reference is then shifted by the median offsets. Every
-difference image is on the new image's flux scale.
+The science image is converted to units of DN/s, and an associated
+uncertainty image is computed from a gain and read-noise model. A
+SourceExtractor catalog is made from the science image, from which the
+FWHM of its point sources is computed. The magnitudes in this catalog
+are at the AB zero point of the science image.
 
-## The subtraction
+The reference image, its coverage map and its uncertainty image are
+resampled onto the pixel grid of the science image with SWarp. The
+background is then estimated and subtracted from both the science image
+and the resampled reference image.
 
-**SFFT** makes the difference image the pipeline publishes and detects
-on. It fits a convolution kernel that matches the reference to the new
-image and subtracts. It runs without cross-convolution, so the
-difference image's PSF is the science PSF. The kernel is fitted on the
-pixels of detected sources, leaving out the pixels that would bias it:
+Gain matching puts the reference image on the flux scale of the science
+image, and measures the residual positional offset between the two
+images. The SourceExtractor catalogs from the two images are matched.
+The scale factor for the reference image is computed from the fluxes of
+the matched sources, using the zero points of the science image and the
+reference image, and the offset is computed from the median of their
+position differences. If there are too few matched sources, the scale
+factor is set to the ratio of the zero points and no offset is applied.
+The reference image is then shifted by the median offsets.
 
-- a disc around each bright catalog source;
-- every masked pixel (the NaN pixels are zero-filled for the fit) and
-  the pixels within 2 pixels of one;
-- sources whose isophotal area is 2,000 pixels or more, out to twice
-  the radius of a circle of that area, which catches a saturated star
-  whose missing core makes its peak look faint.
+Note that all difference images are on the flux scale of the science
+image.
 
-Without the last two, the kernel fit on early flight frames was
-dominated by a single saturated star and by the zero-filled pixels, and
-the kernel's sum came out at 1.050 where 0.997 is found with them.
+## Image Subtraction
 
-**ZOGY** runs on the same prepared images as a second, independent
-subtraction. Its difference image, score image and catalogs are kept
-for comparison. No alert is made from them.
+### SFFT
 
-A plain subtraction of the gain-matched reference is also kept as a
-diagnostic.
+The SFFT difference image is the published difference image, and the
+one on which sources are detected. SFFT fits a convolution kernel that
+matches the reference image to the science image, and then subtracts.
+SFFT is run without cross-convolution, and so the PSF of the SFFT
+difference image is the science-image PSF. The kernel is fitted on the
+pixels of detected sources, excluding the following pixels that would
+bias the fit:
 
-Each difference image is masked where the resampled reference's
-coverage is below threshold, and the NaN pixels of the inputs are
-restored. A negative copy (reference minus new image) is made of each,
-so that sources that faded are detected the same way as sources that
-brightened. An uncertainty image goes with each difference.
+- A disc around each bright catalog source.
+- All masked pixels (NaN pixels are zero-filled for the fit) and the
+  pixels within 2 pixels of a masked pixel.
+- Sources with an isophotal area of 2,000 pixels or more, out to twice
+  the radius of a circle of that area. This excludes saturated stars,
+  for which the missing core makes the peak appear faint.
+
+Without the last two exclusions, the kernel fit for early flight science
+images was dominated by a single saturated star and by the zero-filled
+pixels, and the kernel sum was 1.050, compared with 0.997 with the
+exclusions applied.
+
+### ZOGY
+
+ZOGY is run on the same prepared images as a second, independent image
+subtraction. The ZOGY difference image, SCORR image and catalogs are
+kept for comparison purposes. No alerts are produced from them.
+
+### Naive
+
+A naive difference image (science image minus gain-matched reference
+image) is also kept as a diagnostic.
+
+### Masking and Negative Difference Images
+
+Each difference image is masked where the coverage of the resampled
+reference image is below threshold, and the NaN pixels of the inputs are
+restored. A negative difference image (reference image minus science
+image) is also made in each case, so that sources that have faded are
+detected in the same way as sources that have brightened. There is an
+associated uncertainty image for each difference image.
 
 ## Detection
 
-SExtractor is run on SFFT's difference image and on its negative. The
-detections it finds, of both signs, are the candidates for alerts. For
-each one the pipeline measures:
+SourceExtractor is run on the SFFT positive and negative difference
+images. The resulting detections, of both signs, are the candidates for
+alerts. The following are computed for each detection:
 
-- **Pixel statistics** on a 5 × 5 pixel stamp, after a local background
-  (64 pixel mesh) is removed. `sumrat` is the sum of the stamp's pixels
-  over the sum of their absolute values, after a 3 × 3 median filter:
-  it is near 1 for a real positive source and near 0 for noise or a
-  dipole. `nneg` and `nbad` count the stamp's negative and unusable
-  pixels.
-- **Shape**: the DAOFIND sharpness and two roundness statistics, and
-  SExtractor's windowed position and axes.
-- **Aperture flux** in SExtractor's 3 pixel aperture.
-- **A PSF fit** with the oversampled science PSF, giving the flux, its
-  uncertainty, the fitted position, the reduced chi-square and the
-  fit's flags.
-- **A real/bogus score** ([below](#the-realbogus-score)).
+- **Pixel statistics** on a 5 x 5 pixel stamp, after subtraction of a
+  local background (64-pixel mesh). `sumrat` is the sum of the pixel
+  values in the stamp divided by the sum of their absolute values, after
+  a 3 x 3 median filter. It is near 1 for a real positive source and
+  near 0 for noise or a dipole. `nneg` and `nbad` are the numbers of
+  negative and unusable pixels in the stamp.
+- **Shape parameters**: the DAOFIND sharpness and two roundness
+  statistics, and the SourceExtractor windowed position and axes.
+- **Aperture flux** in the SourceExtractor 3-pixel aperture.
+- **PSF fit** with the oversampled science-image PSF, which gives the
+  flux, its uncertainty, the fitted position, the reduced chi-square and
+  the fit flags.
+- **Real/bogus score** (see [below](#the-realbogus-score)).
 
-A detection is kept when it lies more than 2 pixels from the image's
-edge, its `sumrat` is above 0.4, its 3 pixel aperture S/N is above 5,
-and its real/bogus score, when it has one, is above 0. The PSF fit is
-made on the kept detections.
+A detection is kept if all of the following conditions are met:
 
-PSF-fit catalogs of the difference image and its negative are also
-made with photutils (DAOStarFinder, sharpness ceiling 1.8) and kept as
-files. The finder sees masked pixels filled from their neighbours so
-that a source beside a masked pixel is still found, and the fit itself
-never uses a filled value. A source whose own peak pixel is masked is
-still missed.
+| Quantity | Condition |
+|---|---|
+| Distance from the image edge | > 2 pixels |
+| `sumrat` | > 0.4 |
+| S/N in the 3-pixel aperture | > 5 |
+| Real/bogus score, if available | > 0 |
 
-## The real/bogus score
+The PSF fit is done for the detections that are kept.
 
-Each detection is scored by RuBR-AT, a classifier that takes the
-detection's measurements and returns a score from 0 (bogus) to 1
-(real). The model's own threshold for calling a detection real is
-0.5134. The pipeline does not cut at that threshold: it drops only
-detections scored 0 or below, and every alert carries the score, the
-threshold and the model's version so that a consumer can make the cut.
+PhotUtils PSF-fit catalogs are also made from the SFFT positive and
+negative difference images (DAOStarFinder, with an upper limit on
+sharpness of 1.8), and are kept as files. For the star finder, masked
+pixels are filled from their neighbors so that a source adjacent to a
+masked pixel is still found. A filled value is never used in the fit
+itself. Note that a source whose peak pixel is masked is still missed.
 
-The model was trained on SFFT differences of simulated images, on
-positive sources. Negative detections are scored on the negated
-difference image. The fit's chi-square and flags are among the model's
-inputs and shift with the oversampled PSF, so the model is to be
-retrained on data processed this way.
+## The Real/Bogus Score
+
+Each detection is scored by RuBR-AT, which is a classifier that takes
+the measurements of the detection as input and outputs a score from 0
+(bogus) to 1 (real). The threshold of the model for classifying a
+detection as real is 0.5134. Detections are not filtered at that
+threshold in the pipeline. Only detections with a score of 0 or below
+are dropped, and the score, the threshold and the model version are
+included in every alert packet so that the user can apply the cut.
+
+```{note}
+The model was trained on SFFT difference images of simulated data, for
+positive sources. Negative detections are scored on the negative
+difference image. The reduced chi-square and the flags of the PSF fit
+are among the inputs to the model, and their values change with the
+oversampled PSF.
+```
 
 ## Objects
 
-A detection is associated with an object: the pipeline's record of
-everything detected at one position in a dataset. Detections with clean
-SExtractor flags are grouped by the [field](../reference/tiling) each
-falls in, wherever that is on its image, and matched against the
-objects already known in that field and its neighbours. A detection
-within 0.055 arcsec of an object, half a detector pixel, joins it. A
-detection that matches nothing founds a new object at its own position.
+Each detection is associated with an object, which is the record of all
+detections at a given sky position in a dataset. Detections with clean
+SourceExtractor flags are grouped by the
+[sky tile](../reference/tiling) (field) in which each one falls,
+regardless of its location on the science image, and are matched against
+the existing objects in that sky tile and its neighbors. A detection
+within 0.055 arcsec of an object, which is half of an SCA pixel, is
+associated with that object. A detection with no match founds a new
+object at its own position.
 
-An object's founding position never moves, and it is where forced
-photometry is measured. The object's mean position and its scatter are
-computed from its members' offsets from the founding position. Offsets
-are used because the scatter, about 10^-5 degrees, would be lost to
-rounding in sums of raw coordinates.
+The founding position of an object never changes, and it is the position
+at which forced photometry is computed. The mean position of the object
+and its scatter are computed from the offsets of its member detections
+from the founding position. Offsets are used because the scatter, which
+is approximately 10^-5 degrees, would be lost to rounding in sums of the
+sky coordinates themselves.
 
-Associating by the field a detection falls in means that every accepted
-detection belongs to an object and can raise an alert, including one
-near the edge of an image centred on another field. Under an earlier
-rule, where a detection outside its image's own field could only join
-an existing object, 40% of injected sources on one detector footprint
-were alerted while 96% were detected; under the present rule 97% of
-the detected are alerted.
+Because detections are associated by the sky tile in which they fall,
+every accepted detection belongs to an object and can produce an alert,
+including a detection near the edge of a science image that is centered
+on a different sky tile. Under an earlier rule, in which a detection
+outside the sky tile of its science image could only be associated with
+an existing object, alerts were produced for 40% of the injected sources
+on one SCA footprint, whereas 96% were detected. Under the current rule,
+alerts are produced for 97% of the detected sources.
 
-## Quality checks
+## Quality Checks
 
-Each difference is graded, and the grade travels with the difference
-image as its InfoBits ([Quality flags](../reference/quality)). The
-checks cover whether each catalog could be made, the new image's
-background, noise, saturation, FWHM and limiting magnitude, and five
-measurements of the subtraction itself:
+Every difference image is evaluated, and the results are stored with the
+difference image as its InfoBits (see
+[Quality Flags](../reference/quality)). The checks cover whether each
+catalog could be made, the background level, pixel noise, saturation,
+FWHM and limiting magnitude of the science image, and the following five
+metrics of the image subtraction itself:
 
-| Check | Measurement | Alerts held when |
+| Check | Metric | Alerts withheld when |
 |---|---|---|
-| usable fraction | pixels of the difference that are finite and covered by the reference | below 0.9 |
-| registration | median offset between the new image's and the resampled reference's star centroids | above 0.25 pixel |
-| bright fraction | kept positive detections above PSF-fit S/N 20, over all positive SExtractor detections (judged when there are at least 100) | above 0.32 |
-| core residual | difference flux within 2.5 pixels of the 30 brightest isolated stars, over the stars' reference flux | beyond ±0.025 |
-| ring residual | the same between 2.5 and 6 pixels | beyond ±0.015 |
+| Usable fraction | Fraction of difference-image pixels that are finite and covered by the reference image | < 0.9 |
+| Registration | Median offset between the star centroids in the science image and the resampled reference image [pixels] | > 0.25 |
+| Bright fraction | Number of kept positive detections with PSF-fit S/N > 20, divided by the number of all positive SourceExtractor detections (evaluated only when there are at least 100) | > 0.32 |
+| Core residual | Difference-image flux within 2.5 pixels of the 30 brightest isolated stars, divided by the reference-image flux of those stars | outside ±0.025 |
+| Ring residual | Same as above, between 2.5 and 6 pixels | outside ±0.015 |
 
-A clean subtraction leaves the core and ring residuals near zero. A
-large bright fraction means the subtraction left residuals at the
-stars, since few real transients are that bright. When any of the five
-fails, the difference image and its catalogs are still kept and its
-alerts are not sent.
+For a clean image subtraction, the core and ring residuals are near
+zero. A large bright fraction indicates that the subtraction left
+residuals at the positions of stars, since few real transients are that
+bright. When any of the five checks fails, the difference image and its
+catalogs are still kept, but its alerts are not sent.
 
-The bounds come from recorded runs. Healthy differences had usable
-fractions from 0.94 to 1.0, registration offsets of at most 0.12 pixel
-and core residuals of at most 0.022. Over 3,794 differences the bright
-fraction was at most 0.288, apart from two bad epochs at 0.35 and 0.40.
+The thresholds were derived from the results of earlier processing.
+Usable fractions for good difference images ranged from 0.94 to 1.0,
+registration offsets were at most 0.12 pixels and core residuals were at
+most 0.022. For a set of 3,794 difference images, the bright fraction
+was at most 0.288, apart from two bad epochs with values of 0.35 and
+0.40.

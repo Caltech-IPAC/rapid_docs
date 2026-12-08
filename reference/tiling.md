@@ -1,16 +1,16 @@
-# Sky tiling
+# Sky Tiling
 
 RAPID divides the sky into fixed tiles and calls each one a field. A
 field is the unit the pipeline works in: a reference image is made per
-field and filter, centred on the field's tile, and a source is
+field and filter, centered on the field's tile, and a source is
 associated against the objects of the field it falls in and of that
-field's neighbours. Every L2 image and difference image carries the
-`field` its centre falls in, and every detection and alert the `field`
+field's neighbors. Every L2 image and difference image carries the
+`field` its center falls in, and every detection and alert the `field`
 of the detection's own position. An L2 image also lists every field
 that the image, less a 25-pixel border, overlaps, and those lists
 decide which images a reference can be built from.
 
-## The tiles
+## The Tiles
 
 The tiling uses the ring latitudes of HEALPix at NSIDE 512 with twice
 HEALPix's resolution in right ascension, so it is not HEALPix itself.
@@ -19,7 +19,7 @@ tiles in all. Ring `i`, counted from the north, holds `8i` tiles in the
 north polar region, 4,096 in the equatorial belt, and `8(2048 − i)` in
 the south polar region. Tiles are bounded by lines of constant
 declination and right ascension, and every tile has the same area to
-within 0.03 per cent, about 23.6 square arcminutes.
+within 0.03 percent, about 23.6 square arcminutes.
 
 | Where | Ring | Tiles in the ring | Height | Width |
 |---|---|---|---|---|
@@ -38,9 +38,9 @@ right ascension.
 
 A reference image, 9,100 pixels square at 0.11 arcsec per pixel, is
 about 16.7 arcminutes on a side, so it covers its own tile and a margin
-of neighbours around it.
+of neighbors around it.
 
-## HEALPix indexes
+## HEALPix Indexes
 
 Beside the field, images, detections and alerts carry `hp6` and `hp9`, the nested HEALPix
 indexes of the position at order 6 (NSIDE 64, about 0.84 square degrees

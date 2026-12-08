@@ -2,99 +2,117 @@
 
 **Status: DRAFT**
 
-An alert reports one detection on one difference image, with what the
-pipeline knows about the object it belongs to at the moment the alert
-is made. This page states what raises an alert, what it carries, and
-every field of the alert packet.
+RAPID produces alerts for source detections on difference images. Each
+alert reports a single detection on a single difference image, together
+with the information known about its associated object at the time the
+alert is produced.
 
-## What raises an alert
+```{warning}
+The RAPID alert schema is under development. The records, field names,
+types and semantics documented below may change, including in
+backward-incompatible ways.
+```
 
-Every kept detection on a published difference image raises an alert
-when its SExtractor flags are clean and it belongs to an object
-([Image differencing](difference.md#detection)). Detections of both
-signs qualify: a source that brightened against the reference and one
-that faded. A detection that matches several objects takes the one with
-the lowest identifier.
+## What Raises an Alert
 
-At most 2,000 alerts are made per difference image. When there are more
-candidates, the ones with the highest absolute signal-to-noise ratio
-are kept.
+An alert is produced for every kept detection on a published difference
+image, provided that its SourceExtractor flags are clean and it is
+associated with an object (see
+[Image Differencing](difference.md#detection)). Detections of both signs
+qualify, i.e., a source that has brightened relative to the reference
+image and a source that has faded. A detection that matches more than
+one object is assigned to the object with the lowest identifier.
 
-No alert is sent from a difference that fails its quality checks
-([Image differencing](difference.md#quality-checks)).
+A maximum of 2,000 alerts are produced per difference image. If there
+are more candidates than this, the candidates with the highest absolute
+signal-to-noise ratio are kept.
 
-## Best information at the time
+Note that no alerts are sent for a difference image that fails its
+quality checks (see [Image Differencing](difference.md#quality-checks)).
 
-An alert carries the best information available when it is made, and
-favours promptness over completeness. Its history is the detections
-known then and taken before the trigger. Observations do not arrive in
-time order and nothing waits for them: an image that arrives late
-appears in the alerts issued after it, never in those already sent.
+## Best Information at the Time
 
-## What an alert carries
+An alert contains the best information available at the time it is
+produced, with promptness favored over completeness. The history in an
+alert consists of the detections known at that time that were acquired
+before the triggering detection. Observations do not necessarily arrive
+in time order, and alert production does not wait for them. A science
+image that arrives late is included in the alerts issued after its
+arrival, but not in those already sent.
 
-- **The triggering detection** (`diaSource`): position, time,
-  photometry, shape, flags and real/bogus score, with the Roman
-  observation identifiers of its exposure.
-- **Previous detections** (`prvDiaSources`): the object's other
-  detections in the 365.25 days before the trigger.
-- **The object** (`diaObject`): its founding and mean positions, the
-  number of detections, the number of images that covered it, and flux
-  statistics in each filter.
-- **Forced photometry** (`prvDiaForcedSources`): PSF photometry at the
-  object's position on every image of the previous 30 days that covers
-  it ([Photometry](photometry.md#forced-photometry)).
-- **Three cutouts**, each 129 pixels square (about 14 arcsec) and
-  centred on the detection: the difference image, the
-  background-subtracted new image and the resampled, gain-matched
-  reference. Pixels beyond the detector's edge are 0. Each is a
-  RICE-compressed FITS image, lossy, with pixels quantized to a quarter
-  of the background noise.
-- **Catalog matches**, up to three of each, nearest first:
+## What an Alert Carries
 
-  | Match | Catalog | Radius |
+An alert consists of the following:
+
+- **Triggering detection** (`diaSource`): the position, time,
+  photometry, shape parameters, flags and real/bogus score of the
+  detection, along with the Roman observation identifiers of its
+  exposure.
+- **Previous detections** (`prvDiaSources`): the other detections of
+  the object in the 365.25 days before the triggering detection.
+- **Object** (`diaObject`): the founding and mean positions of the
+  object, the number of detections, the number of science images that
+  covered it, and flux statistics in each filter.
+- **Forced photometry** (`prvDiaForcedSources`): PSF-fit photometry at
+  the object position on every science image from the previous 30 days
+  that covers it (see [Photometry](photometry.md#forced-photometry)).
+- **Image cutouts**: three cutouts of 129 x 129 pixels (approximately
+  14 arcsec), centered on the detection, from the difference image, the
+  background-subtracted science image, and the resampled, gain-matched
+  reference image. Pixels beyond the edge of the SCA are set to 0. Each
+  cutout is a RICE-compressed FITS image, with lossy compression in
+  which the pixel values are quantized to a quarter of the background
+  noise.
+- **Catalog cross-matches**: up to three matches from each of the
+  catalogs in the following table, nearest first.
+
+  | Match | Catalog | Search radius |
   |---|---|---|
-  | `gaiaMatches` | Gaia DR3, positions carried to the detection's epoch by proper motion | 1 arcsec |
-  | `refStarMatches`, `refGalaxyMatches` | the reference image's own SExtractor catalog, split by its star/galaxy score | 5 arcsec |
+  | `gaiaMatches` | Gaia DR3, with positions propagated to the epoch of the detection using proper motion | 1 arcsec |
+  | `refStarMatches`, `refGalaxyMatches` | SourceExtractor catalog of the reference image, split by star/galaxy classification | 5 arcsec |
   | `nedMatches` | NED, restricted to candidate host galaxies | |
-  | `lvsMatches` | NED's Local Volume Sample, with distances, sizes, star-formation rates and stellar masses | 30 arcsec |
-  | `ssMatches` | known solar-system objects, from Minor Planet Center orbits predicted at the exposure's mid-time | about 7 arcsec |
+  | `lvsMatches` | NED Local Volume Sample (LVS), with distances, sizes, star-formation rates and stellar masses | 30 arcsec |
+  | `ssMatches` | Known solar-system objects, from Minor Planet Center orbits predicted at the mid-exposure time | approximately 7 arcsec |
 
-  A null array means the match was not run. An empty array means it ran
-  and found nothing. A full array of three means there may be more
-  neighbours than are reported.
+  Each array is null when the match could not be run, empty when no
+  catalog object lies within the search radius, or contains the nearest
+  matches. A full array of three means that the neighborhood may extend
+  beyond what is reported.
 
-  Gaia reaches G of about 21, so most detections match no Gaia source.
-  The match serves as a known-star veto and a variable-star tag. In the
-  Galactic bulge the chance-coincidence rate at 1 arcsec is about 0.3
-  per detection, so cut on the separation there.
+  Note that Gaia reaches a G magnitude of approximately 21, and so most
+  detections have no Gaia match. The match serves as a known-star
+  veto and a variable-star tag. In the Galactic bulge, the
+  chance-coincidence rate at 1 arcsec is approximately 0.3 per
+  detection, and so a cut on the separation is recommended there.
 
-Every flux is in nJy, with the zero point and pixel area factor used
-beside it. The detection also carries `firstRefMjd` and `lastRefMjd`,
-the earliest and latest exposures in its reference that cover its
-position, so a consumer can judge whether the object's own light may be
-in the reference.
+All fluxes are in units of nJy, and each is accompanied by the zero
+point and pixel-area factor that were used. The triggering detection
+also includes `firstRefMjd` and `lastRefMjd`, which are the earliest and
+latest exposures in its reference image that cover its position, so that
+the user can assess whether light from the object itself may be included
+in the reference image.
 
-## The alert packet
+## The Alert Packet
 
-Each alert is one Avro record of schema version 00.09, made of nine
-record types. The tables below list every field with its type, whether
-the pipeline fills it today, and its meaning, with the unit in square
-brackets. "No, always null" marks a field the schema declares that is
-not yet filled. A nullable field marked "yes" is still null where its
-meaning says so, for example for a match that did not run.
+Each alert is a single Apache Avro record with schema version 00.09,
+and consists of nine record types. The tables below list every field
+with its type, whether it is currently populated, and its definition,
+with units given in square brackets. "No, always null" indicates a field
+that is declared in the schema but is not yet populated. A nullable
+field marked "yes" is still null where its definition says so, e.g., for
+a match that was not run.
 
-Three notes on the tables:
+Please note the following about the tables:
 
-- `psfFitFlags` is the flag mask of the PSF fit. It is 0 when the fit
-  gave no flux, and then `psfFlux` and `psfFluxErr` hold the 3 pixel
-  aperture flux.
-- `nDiaSources` counts the object's detections up to and including the
-  trigger.
-- A detection's `x` and `y` are SExtractor's windowed position,
-  zero-based.
+- `psfFitFlags` is the flag bitmask from the PSF fit. It is 0 when the
+  fit did not return a flux, in which case `psfFlux` and `psfFluxErr`
+  contain the 3-pixel aperture flux.
+- `nDiaSources` is the number of detections of the object up to and
+  including the triggering detection.
+- The `x` and `y` of a detection are the SourceExtractor windowed
+  position, zero-based.
 
-### The `alert` record
+### The `alert` Record
 
 Top-level alert record.
 
@@ -119,7 +137,7 @@ Top-level alert record.
 | `observation_reason` | string, nullable | no, always null | Reason for observation (e.g. survey, ToO) |
 | `target_name` | string, nullable | no, always null | Target name if targeted observation |
 
-### The `diaSource` record
+### The `diaSource` Record
 
 Individual source detection on a difference image.
 
@@ -145,7 +163,7 @@ Individual source detection on a difference image.
 | `psfFluxErr` | float, nullable | yes | Uncertainty in psfFlux [nJy] |
 | `snr` | float, nullable | yes | Signal-to-noise ratio (psfFlux / psfFluxErr) |
 | `isNegative` | boolean | yes | true if source is from negative (ref minus sci) subtraction |
-| `apFlux` | float, nullable | yes | SExtractor 3 pixel aperture flux on the difference image [nJy] |
+| `apFlux` | float, nullable | yes | SourceExtractor 3 pixel aperture flux on the difference image [nJy] |
 | `apFluxErr` | float, nullable | yes | Uncertainty in apFlux [nJy] |
 | `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on: the magnitude of 1 DN/s [mag] |
 | `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the source position, a factor in the fluxes; null when the image has no map |
@@ -174,7 +192,7 @@ Individual source detection on a difference image.
 | `iyyErr` | float, nullable | no, always null | Uncertainty in iyy [arcsec^2] |
 | `ixyErr` | float, nullable | no, always null | Uncertainty in ixy [arcsec^2] |
 | `elong` | float, nullable | no, always null | Elongation of source: ratio of major to minor axis |
-| `psfFitFlags` | long | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags; bit definitions follow the photutils version used by the pipeline |
+| `psfFitFlags` | long | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags; bit definitions follow the PhotUtils version used by the pipeline |
 | `pixelFlags_saturated` | boolean, nullable | no, always null | Source has saturated pixels |
 | `pixelFlags_bad` | boolean, nullable | no, always null | Source has bad pixels |
 | `pixelFlags_edge` | boolean, nullable | no, always null | Source is near detector edge |
@@ -203,7 +221,7 @@ Individual source detection on a difference image.
 | `survey` | string, nullable | yes | Survey title of the program (null when the program has no survey title recorded) |
 
 
-### The `diaForcedSource` record
+### The `diaForcedSource` Record
 
 Forced photometry measurement at a diaObject position.
 
@@ -226,7 +244,7 @@ Forced photometry measurement at a diaObject position.
 | `timeProcessedMjd` | double | yes | Time measurement was processed (UTC scale) [MJD] |
 
 
-### The `diaObject` record
+### The `diaObject` Record
 
 Astronomical object derived from DIASources.
 
@@ -255,7 +273,7 @@ Astronomical object derived from DIASources.
 | `<band>PsfFluxMaxSlope` | float, nullable | yes | Maximum slope of PSF flux between any two epochs of the band [nJy/day] |
 | `<band>PsfFluxErrMean` | float, nullable | yes | Mean of PSF flux errors in the band [nJy] |
 
-### The `ssMatch` record
+### The `ssMatch` Record
 
 Known solar system object predicted near the triggering source.
 
@@ -268,27 +286,27 @@ Known solar system object predicted near the triggering source.
 | `pa` | float | yes | Position angle from the triggering source to the object, East of North [deg] |
 | `predVMag` | float, nullable | yes | Predicted V-band magnitude from MPC H/G photometric parameters; null when the object has no catalogued H [mag] |
 
-### The `refMatch` record
+### The `refMatch` Record
 
 Reference-image catalog source near the triggering source.
 
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
-| `sourceId` | string | yes | SExtractor NUMBER of the reference source, unique within this field's mosaic catalog |
+| `sourceId` | string | yes | SourceExtractor NUMBER of the reference source, unique within this field's mosaic catalog |
 | `ra` | double | yes | Right ascension of the reference source; ICRS [deg] |
 | `dec` | double | yes | Declination of the reference source; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the reference source, East of North [deg] |
-| `classStar` | float | yes | SExtractor CLASS_STAR star/galaxy score (1 = point-like); recorded so consumers can re-cut the star/galaxy split |
-| `flags` | int | yes | SExtractor extraction FLAGS bitmask of the reference source (2 = blended, 4 = saturated, ...) |
+| `classStar` | float | yes | SourceExtractor CLASS_STAR star/galaxy score (1 = point-like); recorded so consumers can re-cut the star/galaxy split |
+| `flags` | int | yes | SourceExtractor extraction FLAGS bitmask of the reference source (2 = blended, 4 = saturated, ...) |
 | `magAuto` | float, nullable | yes | Kron-like automatic-aperture magnitude MAG_AUTO (AB, on the reference image's MAGZP); null when the measurement failed [mag] |
 | `magErrAuto` | float, nullable | yes | Uncertainty in magAuto; null with magAuto [mag] |
-| `elong` | float, nullable | yes | SExtractor ELONGATION (major/minor axis ratio) |
+| `elong` | float, nullable | yes | SourceExtractor ELONGATION (major/minor axis ratio) |
 | `fwhm` | float, nullable | yes | FWHM assuming a Gaussian core (FWHM_IMAGE) [arcsec] |
 | `halfLightRadius` | float, nullable | yes | Radius enclosing half of the source flux (FLUX_RADIUS at fraction 0.5); with magAuto, supports size-normalized host separations [arcsec] |
-| `kronRadius` | float, nullable | yes | Kron aperture scale factor (KRON_RADIUS, dimensionless; multiplies the profile's A_IMAGE per SExtractor convention) |
+| `kronRadius` | float, nullable | yes | Kron aperture scale factor (KRON_RADIUS, dimensionless; multiplies the profile's A_IMAGE per SourceExtractor convention) |
 
-### The `nedMatch` record
+### The `nedMatch` Record
 
 NED candidate host galaxy near the triggering source.
 
@@ -304,7 +322,7 @@ NED candidate host galaxy near the triggering source.
 | `zUnc` | float, nullable | yes | Uncertainty in z; null when NED gives none |
 | `zFlag` | string, nullable | yes | NED redshift code: technique (S = spectroscopic, P = photometric, M = modelled) + 2-char method + optional '?' (uncertain), e.g. 'SLS'. Require zFlag[0] == 'S' for a secure host redshift; without this z is not interpretable |
 
-### The `lvsMatch` record
+### The `lvsMatch` Record
 
 NED-LVS local-volume galaxy near the triggering source.
 
@@ -339,7 +357,7 @@ NED-LVS local-volume galaxy near the triggering source.
 | `mStar` | double, nullable | yes | Stellar mass from the W1 luminosity scaling relation [Msun] |
 | `mStarUnc` | double, nullable | yes | Uncertainty in mStar [Msun] |
 
-### The `gaiaMatch` record
+### The `gaiaMatch` Record
 
 Gaia DR3 source near the triggering source, at its epoch.
 

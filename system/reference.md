@@ -1,115 +1,144 @@
-# Reference images
+# Reference Images
 
 **Status: DRAFT**
 
-A reference image is the coadd that new images are subtracted from.
-The pipeline makes one for each [field](../reference/tiling) and
-filter, from images taken before the dataset's reference date. Each
-reference is a mosaic 9,100 pixels square at 0.11 arcsec per pixel,
-north up and centred on its field's tile, about 16.7 arcminutes on a
-side, so it covers its own tile and a margin of its neighbours.
+Reference images are needed for image differencing. A reference image is
+the coadd that is subtracted from a science image. One reference image
+is made for each [sky tile](../reference/tiling) (field) and filter,
+from science images acquired before the reference date of the dataset.
+Each reference image is a mosaic of 9,100 x 9,100 pixels with a pixel
+scale of 0.11 arcsec, centered on its sky tile, with no rotation and
+north up. It is approximately 16.7 arcminutes on a side, and therefore
+covers its own sky tile plus a buffer region that extends into the
+neighboring tiles.
 
-## Which images go in
+## Selection of Input Images
 
-The candidates are the images in the reference's filter, from any
-detector, that were taken before the reference date and overlap any
-tile under the mosaic's footprint. They are taken in order of
-observation time, and within one exposure in order of distance from the
-mosaic's centre, so that when the limit cuts an exposure short the
-detectors covering the middle of the reference are kept. An image whose
-footprint misses the mosaic is skipped.
+The candidate inputs for a reference image are the science images in the
+given filter, from any SCA, that were acquired before the reference date
+and that overlap any sky tile under the footprint of the mosaic. The
+candidates are ordered by observation time and, within a given exposure,
+by distance from the center of the mosaic. Thus, if the limit on the
+number of inputs is reached partway through an exposure, the SCAs that
+cover the middle of the reference image are the ones retained. A science
+image whose footprint does not overlap the mosaic is skipped.
 
-Selection stops when every pixel of the mosaic is covered by a set
-number of images (four by default) or when 50 images have been chosen.
-Choosing by coverage rather than by field membership matters: on one
-commissioning reference, 50 images chosen by field left 2.7% of the
-pixels four deep, and 42 chosen by coverage left 58.4%.
+The selection stops when every pixel of the mosaic is covered by a
+specified number of input images (nominally four), or when 50 input
+images have been selected. Selecting the inputs by coverage, rather than
+by the sky tile in which the image center falls, makes a substantial
+difference. For one commissioning reference image, the 50 inputs
+selected by sky tile gave a coverage depth of four or more for 2.7% of
+the pixels, whereas 42 inputs selected by coverage gave that depth for
+58.4% of the pixels.
 
-A reference is made only when the chosen images cover at least 40% of
-the mosaic. The coverage is estimated from the images' corners before
-coadding, and a field whose estimate falls more than 5 percentage
-points short gets no reference. After coadding, the fraction is
-measured on the coverage map itself and the reference is rejected if it
-falls short. A field without a reference has no difference images and
-no alerts in that filter.
+A reference image is made only if the selected inputs cover at least 40%
+of the mosaic. The coverage is first estimated from the corners of the
+input images before coaddition, and no reference image is made for a sky
+tile where this estimate falls short by more than 5 percentage points.
+After coaddition, the coverage fraction is computed from the coverage
+map, and the reference image is rejected if it is below the minimum.
 
-## Scaling the inputs
+```{note}
+For a sky tile with no reference image in a given filter, there are no
+difference images and no alerts in that filter.
+```
 
-Each input image is divided by its exposure time and put on a common
-scale before coadding. An L2 image is already a surface-brightness map,
-because the flat field makes a uniform sky read the same in pixels of
-different area, so the images need only a common unit: the flux in one
-mosaic pixel, on a fixed zero point for the filter. The factor applied
-to an image is
+## Scaling of Input Images
+
+Each input image is divided by its exposure time and scaled to a common
+flux scale prior to coaddition. An L2 science image is already a
+surface-brightness map, because the flat field makes a uniform sky give
+the same value in pixels of different area. The input images therefore
+need only to be put in a common unit, which is the flux in one mosaic
+pixel at a fixed zero point for the filter. The scale factor applied to
+an input image is
 
     10^(0.4 (ZP_ref − ZP_image)) × A_mosaic / A_image
 
-where `ZP_image` is the image's own zero point from its header,
-`A_image` is its pixel's solid angle at the WCS reference pixel,
-`A_mosaic` is the area of a 0.11 arcsec mosaic pixel and `ZP_ref` is
-the filter's reference zero point. A point-source zero point carries a
-pixel area, and dividing by `A_image` takes it out. On flight files the
-WCS pixel area matches the area in the file's photometry metadata to
-0.02%, so the factor is proportional to the image's surface-brightness
-calibration.
+where:
 
-Each image's uncertainty comes from a gain and read-noise model (2.0
-electrons per DN, 9.4 electrons) and is scaled by the same factor.
+| Term | Definition |
+|---|---|
+| `ZP_image` | Zero point of the input image, from its FITS header [mag] |
+| `ZP_ref` | Reference zero point for the filter [mag] |
+| `A_image` | Solid angle of an input-image pixel at the WCS reference pixel |
+| `A_mosaic` | Solid angle of a 0.11 arcsec mosaic pixel |
 
-## The coadd
+A point-source zero point includes a pixel area, and dividing by
+`A_image` removes it. For flight science images, the pixel area from the
+WCS agrees with the pixel area in the photometry metadata of the file to
+within 0.02%, and so the scale factor is proportional to the
+surface-brightness calibration of the image.
 
-The scaled images are coadded with awaicgen. Each mosaic pixel is the
-overlap-weighted mean of the input pixels that fall on it, so the
-mosaic stays in the inputs' unit and no further area factor is applied.
-Two maps are made with it: the coverage map, the number of images
-contributing at each pixel, and the uncertainty map.
+The uncertainty image for each input is computed from a gain and
+read-noise model (gain of 2.0 electrons/DN and read noise of 9.4
+electrons), and is scaled by the same factor.
 
-The mosaic's zero point is the filter's reference zero point, for flux
-in one mosaic pixel. The difference step reads it when it matches the
-reference's flux scale to a new image.
+## Coaddition
 
-## The reference catalogs
+The scaled input images are coadded with `awaicgen`, which is a C-code
+module from the WISE mission that was modified to be a generic coadder.
+Each mosaic pixel is the overlap-area-weighted mean of the input pixels
+that fall on it. The mosaic is therefore in the same unit as the inputs,
+and no further area factor is applied. Two ancillary images are made
+with the mosaic: the coverage map, which gives the number of input
+images contributing at each pixel, and the uncertainty image.
 
-Two catalogs are made from each mosaic.
+The zero point of the reference image is the reference zero point for
+the filter, for the flux in one mosaic pixel. It is read in the
+image-differencing step when the reference image is gain-matched to a
+science image.
 
-**The SExtractor catalog** is extracted with the uncertainty map as
-weight. Its magnitudes are AB, on the mosaic's zero point. It gives the
-reference's image-quality statistics, the mode and 90th percentile of
-the point sources' FWHM, and it is the catalog whose stars and galaxies
-are matched to each alert ([Alerts](alerts)).
+## Reference-Image Catalogs
 
-**The PSF-fit catalog** is made with photutils: sources are found with
-DAOStarFinder, with a sharpness ceiling of 1.8, and fitted with the
-reference PSF. With it the pipeline computes two 5σ limiting
-magnitudes for the mosaic, one from the median flux uncertainty of the
-fitted sources and one from the clipped background noise and the PSF.
+Two catalogs are made from each reference image.
 
-## The reference PSF
+**SourceExtractor catalog.** This catalog is extracted with the
+uncertainty image as the weight image. The magnitudes are AB magnitudes
+at the zero point of the reference image. The image-quality statistics
+of the reference image, namely the mode and 90th percentile of the FWHM
+of the point sources, are computed from this catalog. It is also the
+catalog from which stars and galaxies are cross-matched to each alert
+(see [Alerts](alerts)).
 
-The reference PSF is precomputed, one per filter. It is built to apply
-at any orientation, so it suits a north-up mosaic made from images at
-different roll angles, and the same PSF serves all 18 detectors. It is
-used for the reference's PSF-fit catalog and is the reference PSF given
-to the differencing methods.
+**PSF-fit catalog.** This catalog is made with PhotUtils. Sources are
+found with DAOStarFinder, with an upper limit on sharpness of 1.8, and
+are fitted with the reference-image PSF. Two 5-sigma limiting magnitudes
+are computed for the reference image with this catalog, one from the
+median flux uncertainty of the fitted sources, and one from the clipped
+background noise and the PSF.
 
-A PSF measured from each mosaic's own stars is the alternative. It is
-not used because a measurement from a handful of stars is unreliable,
-and worst in crowded fields. The difference step still attempts that
-measurement on every resampled reference and records whether it
-succeeded as a quality flag ([Quality flags](../reference/quality)).
+## Reference-Image PSF
 
-## The grade
+The reference-image PSF is precomputed, with one PSF per filter. It is
+constructed to be applicable at any orientation, which is appropriate
+for a north-up mosaic made from input images at different roll angles,
+and the same PSF is used for all 18 SCAs. It is used for the PSF-fit
+catalog of the reference image, and it is the reference-image PSF that
+is input to the image-differencing methods.
 
-Each reference is graded against a set of thresholds on its background,
-noise, fraction of unusable pixels, point-source FWHM, limiting
-magnitudes, catalog source counts and the spread of its inputs' zero
-points. Each failed check sets one bit of the reference's InfoBits,
-listed on the [Quality flags](../reference/quality) page. Five of the
-checks are fatal: too many unusable pixels, a PSF-fit limiting
-magnitude that is too bright, too few sources in either catalog, or no
-PSF-fit catalog at all. A reference with a fatal bit is kept for
-inspection and never differenced against.
+The alternative is a PSF measured from the stars in each reference
+image. This is not used, because a measurement from a small number of
+stars is unreliable, particularly in crowded fields. Note that this
+measurement is nevertheless attempted in the image-differencing step for
+every resampled reference image, and whether it succeeded is recorded as
+a quality flag (see [Quality Flags](../reference/quality)).
 
-The mosaic's header records the grade with each bit's definition, the
-number of images coadded, the first and last observation times, the
-total exposure time, the zero point and the measured coverage fraction.
+## Reference-Image InfoBits and Status
+
+Every reference image is evaluated against a set of thresholds on its
+background level, pixel noise, fraction of unusable pixels, point-source
+FWHM, limiting magnitudes, numbers of catalog sources and the spread of
+the input zero points. Each condition that is met sets one bit of the
+reference-image InfoBits, which are listed on the
+[Quality Flags](../reference/quality) page. Five of the bits are fatal:
+too many unusable pixels, a PSF-fit limiting magnitude that is too
+bright, too few sources in either catalog, and no PSF-fit catalog
+possible. A reference image with a fatal bit set is retained for
+inspection, but is never used for image differencing.
+
+The InfoBits are written to the FITS header of the reference image along
+with the definition of each bit, the number of input images coadded, the
+observation times of the earliest and latest inputs, the total exposure
+time, the zero point and the measured coverage fraction.

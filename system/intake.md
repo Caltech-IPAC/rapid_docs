@@ -2,100 +2,112 @@
 
 **Status: DRAFT**
 
-Intake prepares one calibrated Roman image for the rest of the
-pipeline. It masks the pixels the calibration flags as unusable,
-converts the image to FITS with a WCS the downstream tools read, and
-records where the image falls on the sky and how deep it is.
+The intake step prepares a calibrated Roman science image for the
+downstream pipeline steps. Pixels flagged as unusable by the
+calibration are masked, the image is converted to FITS format with a
+WCS that the downstream software can read, and the sky position and
+depth of the image are computed.
 
-## The input image
+## Input Science Image
 
-The input is a Level 2 (L2) image from Roman's Science Operations
-Center: one exposure of one Wide Field Instrument detector in one
-filter, calibrated by romancal and delivered as an ASDF file. The
-pipeline takes the guided exposures of a program from MAST. Each file
-carries its science array with uncertainty and data-quality arrays, a
-generalized WCS fitted to Gaia, and its photometric calibration.
+The input is a Level 2 (L2) science image from the Roman Science
+Operations Center (SOC). It is one exposure of one SCA of the Wide
+Field Instrument (WFI) in one filter, calibrated by `romancal` and
+delivered as an ASDF file. The guided exposures of a given program are
+downloaded from MAST. Each file contains the science image with its
+associated uncertainty and data-quality (DQ) arrays, a generalized WCS
+that has been fitted to Gaia, and the photometric calibration.
 
-The file's name states its program, pass, visit, exposure, detector and
-filter. Intake checks these against the file's own metadata and stops
-on a contradiction.
+The filename gives the program, pass, visit, exposure, SCA and filter.
+These are checked against the metadata in the file, and processing of
+the file is halted if there is a discrepancy.
 
-## Masked pixels
+## Masked Pixels
 
-Pixels that carry any of these data-quality flags are set to NaN in the
-science, uncertainty and variance arrays, so nothing downstream
-measures them:
+Pixels with any of the DQ flags in the following table are set to NaN
+in the science, uncertainty and variance arrays, so that they are
+excluded from all downstream measurements.
 
-| Flag | Meaning |
+| DQ flag | Definition |
 |---|---|
-| DO_NOT_USE | the calibration marks the pixel unusable |
-| SATURATED | the pixel saturated during the exposure |
-| DEAD | dead pixel |
-| HOT | hot pixel |
-| WARM | warm pixel |
-| NONLINEAR | highly nonlinear response |
-| NO_LIN_CORR | no linearity correction available |
-| UNRELIABLE_FLAT | the flat field at the pixel is unreliable |
-| OTHER_BAD_PIXEL | another bad pixel |
+| DO_NOT_USE | Pixel marked unusable by the calibration |
+| SATURATED | Pixel saturated during the exposure |
+| DEAD | Dead pixel |
+| HOT | Hot pixel |
+| WARM | Warm pixel |
+| NONLINEAR | Highly nonlinear response |
+| NO_LIN_CORR | No linearity correction available |
+| UNRELIABLE_FLAT | Flat field at the pixel is unreliable |
+| OTHER_BAD_PIXEL | Other bad pixel |
 
-On early flight frames SATURATED marks 0.001% to 0.002% of a frame, the
-cores of saturated stars, whose fluxes would otherwise be wrong.
+For early flight science images, the SATURATED flag is set for 0.001%
+to 0.002% of the pixels in an image. These are the cores of saturated
+stars, for which the measured fluxes would otherwise be incorrect.
 
-Detector WFI12 has a guide-window ghost that the data-quality array
-does not flag: a box of near-zero signal at fixed columns, in the rows
-of the guide window, on every exposure whether or not the detector is
-guiding. Intake sets that box, 24 columns wide and 432 pixels in all,
-to NaN as well.
+```{note}
+SCA 12 (WFI12) has a guide-window ghost that is not flagged in the DQ
+array. It is a box of near-zero signal at fixed columns, in the rows of
+the guide window, and it is present in every exposure regardless of
+whether the SCA is guiding. The box, which is 24 columns wide and
+comprises 432 pixels total, is also set to NaN.
+```
 
-## Conversion
+## Conversion to FITS
 
-The image is written as a multi-extension FITS file. The science array
-is stored in DN, and the difference step converts it to DN/s. The
-file's generalized WCS is replaced by a FITS WCS with a fifth-order SIP
-distortion polynomial fitted to it, held to within 0.1 pixel. On a real
-file the fitted WCS reproduces the original to better than 10^-5 arcsec
-at the centre and corners.
+The science image is written as a multi-extension FITS file. The image
+data are stored in units of DN, and are converted to DN/s in the
+image-differencing step. The generalized WCS is replaced by a FITS WCS
+with a fifth-order SIP distortion polynomial, which is fitted to the
+generalized WCS with a tolerance of 0.1 pixels. For a flight science
+image, the fitted WCS reproduces the original to better than 10^-5
+arcsec at the image center and corners.
 
-The exposure's mid-time is taken from the file's metadata and stored
-with the image. It is the time every later measurement on the image
-carries.
+The mid-exposure time is taken from the file metadata and stored with
+the image. All subsequent measurements made on the image are assigned
+this time.
 
-## Photometric calibration
+## Photometric Calibration
 
-The image's zero point is the one in its own photometry metadata: the
-AB magnitude of a source that gives 1 DN/s.
+The zero point of a science image is taken from the photometry metadata
+of its L2 file. It is the AB magnitude of a source that gives 1 DN/s.
 
-That zero point assumes every pixel covers the detector's nominal sky
-area. The true area varies across a detector, by 2.5% on WFI01 and 3.3%
-on WFI16. STScI's pixel area map holds each pixel's area relative to
-the nominal one, one map per detector for all filters. Intake records
-which map applies to the image, by detector and exposure date, and the
-alert step multiplies each flux by the map's value at the source's
-position ([Photometry](photometry)).
+Note that this zero point assumes that all pixels subtend the nominal
+sky area of the SCA. The actual pixel area varies across an SCA, by
+2.5% for WFI01 and 3.3% for WFI16. The pixel area map (PAM) from STScI
+gives the area of each pixel relative to the nominal area, and there is
+one PAM per SCA for all filters. The PAM applicable to the science
+image, for the given SCA and exposure date, is recorded in the intake
+step. Later, during alert production, each flux is multiplied by the
+PAM value at the source position (see [Photometry](photometry)).
 
-## Limiting magnitude
+## Limiting Magnitude
 
-Intake measures the image's 5σ point-source limiting magnitude from its
-background noise, clipped at 3σ, and the science PSF of its filter and
-detector ([Image differencing](difference.md#the-science-psf)).
+The 5-sigma point-source limiting magnitude of the science image is
+computed from the background noise, after 3-sigma clipping, and the
+science-image PSF for the given filter and SCA (see
+[Image Differencing](difference.md#the-science-psf)).
 
-## Position on the sky
+## Sky Position
 
-From the WCS, intake derives the image's centre and four corners, the
-[field](../reference/tiling) its centre falls in, every field the image
-overlaps (less a 25 pixel border), and the HEALPix indexes of its
-centre. The list of overlapped fields decides which reference images
-the image can contribute to.
+The following are computed from the WCS: the sky positions of the image
+center and four corners, the [sky tile](../reference/tiling) (field)
+containing the image center, all sky tiles that the image overlaps
+(excluding a 25-pixel border), and the HEALPix indexes of the image
+center. The list of overlapped sky tiles determines the reference
+images to which the science image can contribute.
 
-## The astrometric check
+## Astrometric Check
 
-Intake compares the image's WCS with Gaia DR3. It carries each isolated
-Gaia star on the frame to the exposure's mid-time by its proper motion,
-predicts its pixel position through the WCS, and records the median
-offset between the measured and predicted positions with the number of
-stars used. The offset is a check on every image. It corrects nothing.
+The WCS of the science image is compared with Gaia DR3. Each isolated
+Gaia star in the image is propagated to the mid-exposure time using its
+proper motion, its pixel position is predicted from the WCS, and the
+median offset between the measured and predicted positions is recorded,
+along with the number of stars used. Note that the offset is computed
+as a check for every science image, and that no correction is applied.
 
-The proper motions matter: at Gaia DR3's 2016.0 epoch the same
-comparison on early flight frames read up to 0.56 pixel in y, almost
-all of it stellar motion. With the stars propagated, the median offsets
-were −0.09 to −0.05 pixel in x and −0.06 to −0.04 pixel in y.
+Accounting for proper motion is important. At the Gaia DR3 epoch of
+2016.0, the same comparison for early flight science images gave
+offsets as large as 0.56 pixels in y, almost all of which was due to
+stellar motion. With the stars propagated to the mid-exposure time, the
+median offsets were −0.09 to −0.05 pixels in x and −0.06 to −0.04
+pixels in y.

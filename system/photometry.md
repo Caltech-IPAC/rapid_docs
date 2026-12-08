@@ -2,68 +2,73 @@
 
 **Status: DRAFT**
 
-The pipeline reports two kinds of photometry. A detection's photometry
-is measured where the source was found on one difference image. Forced
-photometry is measured at an object's fixed position on every image
-that covers it, whether or not anything was detected there. Both are
-reported in nanojanskys.
+Two kinds of photometry are produced by the RAPID pipeline. Detection
+photometry is measured at the position where a source was detected on a
+single difference image. Forced photometry is measured at the fixed
+position of an object on every science image that covers it, regardless
+of whether a source was detected there. Both are reported in units of
+nJy.
 
-## The flux scale
+## Flux Scale
 
-Fluxes are measured on the images in DN/s and converted to nJy with the
-image's own calibration:
+Fluxes are measured on the images in units of DN/s, and are converted
+to nJy using the calibration of the image on which they were measured:
 
-- the image's AB zero point, the magnitude of a source that gives
-  1 DN/s, from the L2 file's photometry metadata ([Intake](intake));
-- the pixel area map's value at the source's position, a factor near 1
-  that corrects for the pixel's true sky area, which varies by up to
-  3.3% across a detector.
+- The AB zero point of the science image, which is the magnitude of a
+  source that gives 1 DN/s, from the photometry metadata of the L2 file
+  (see [Intake](intake)).
+- The value of the pixel area map (PAM) at the source position, which
+  is a factor near 1 that corrects for the actual sky area of the
+  pixel. The pixel area varies by up to 3.3% across an SCA.
 
-Every flux in an alert carries the zero point and the pixel area factor
-that were used, so the conversion can be undone or redone. A flux `f`
-in nJy corresponds to an AB magnitude of `31.4 − 2.5 log10(f)`.
+Every flux in an alert packet is accompanied by the zero point and the
+PAM factor that were used, so that the conversion can be reversed or
+redone. A flux `f` in nJy corresponds to an AB magnitude of
+`31.4 − 2.5 log10(f)`.
 
-A difference image is on the flux scale of the new image it was made
-from, so a difference flux uses that image's zero point.
+Note that a difference image is on the flux scale of the science image
+from which it was made, and so the zero point of that science image is
+used for difference-image fluxes.
 
-## Photometry of a detection
+## Photometry of a Detection
 
-A detection's flux is a PSF fit on the difference image at the
-detection's position, with the oversampled science PSF
-([Image differencing](difference.md#the-science-psf)). The fit returns
-the flux and its uncertainty, the reduced chi-square, the number of
-pixels used and a set of flags. The detection's signal-to-noise ratio
-is the fitted flux over its uncertainty.
+The flux of a detection is computed from a PSF fit on the difference
+image at the position of the detection, using the oversampled
+science-image PSF (see
+[Image Differencing](difference.md#the-science-psf)). The outputs of the
+fit are the flux and its uncertainty, the reduced chi-square, the number
+of pixels used and a set of fit flags. The signal-to-noise ratio of the
+detection is the fitted flux divided by its uncertainty.
 
-SExtractor's 3 pixel aperture flux is reported beside the fit. Where
-the fit gave no finite flux, the aperture flux and its uncertainty
-stand in for the PSF flux, and the fit's flags read 0.
+The SourceExtractor flux in a 3-pixel aperture is also reported. In
+cases where the PSF fit did not return a finite flux, the aperture flux
+and its uncertainty are substituted for the PSF-fit flux, and the fit
+flags are set to 0.
 
-A detection on the negative difference is a source that is fainter than
-in the reference. Its flux is measured on the negated image, and the
-alert marks it as negative.
+A detection on the negative difference image corresponds to a source
+that is fainter than in the reference image. Its flux is measured on the
+negative difference image, and it is marked as negative in the alert
+packet.
 
-## Forced photometry
+## Forced Photometry
 
-For each object that raises an alert, the pipeline measures PSF
-photometry at the object's founding position
-([Image differencing](difference.md#objects)) on every image of the
-previous 30 days whose footprint contains that position, whichever
-field the image is centred on. Each image gives one row with two
-fluxes:
+For each object for which an alert is produced, PSF-fit photometry is
+computed at the founding position of the object (see
+[Image Differencing](difference.md#objects)) on every science image from
+the previous 30 days whose footprint contains that position, regardless
+of the sky tile on which the image is centered. There is one record per
+science image, with two fluxes:
 
-- the flux on the **difference image**, measured with the difference
-  image's uncertainty map: the object's change relative to the
-  reference;
-- the flux on the **background-subtracted new image**: the total flux
-  at the position, the reference's included.
+- The flux on the **difference image**, computed with the
+  difference-image uncertainty image. This is the change in the object
+  relative to the reference image.
+- The flux on the **background-subtracted science image**. This is the
+  total flux at the position, including the flux in the reference image.
 
-Both fits use the oversampled science PSF. The difference image's PSF
-is the science PSF, because the subtraction runs without
-cross-convolution.
+Both fits use the oversampled science-image PSF. Note that the
+difference-image PSF is the same as the science-image PSF, because SFFT
+is run without cross-convolution.
 
-An alert reuses the forced measurements that earlier alerts of the same
-object already made and measures only the images they do not hold.
-
-Forced photometry is made for objects that alert. Forced photometry at
-an arbitrary list of sky positions is not available.
+Forced-photometry measurements that were made for earlier alerts of the
+same object are reused, and only the science images not already measured
+are processed.
