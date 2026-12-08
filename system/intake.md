@@ -91,8 +91,10 @@ Intake does not fetch the map, 67 MB per detector. It records the
 map's CRDS name, which CRDS never reuses for new content, so a new
 delivery reaches new files under a new name and an older file keeps the
 map it was calibrated with. The maps themselves are kept once each,
-under their names, in the store `[pixel_area_map] store` names, copied there
-by a script before any run, as the ePSF references are.
+under their names, in the pipeline's reference store (`[crds_store]`:
+the `area/` prefix under `crds/` in the catalogs bucket, or a run's own
+`[pixel_area_map] store` in its place), which the daily `sync-crds` job
+supplies, as it does the ePSF references.
 
 Under `[pixel_area_map] lookup = true`, flight's overlay, intake takes the
 name from the first of these that gives one:
@@ -100,25 +102,24 @@ name from the first of these that gives one:
 1. The file's own `meta.ref_file.area`. Flight L2 files carry
    `INCOMPLETE` there (every file checked to 2026-11-20), so today this
    gives none.
-2. CRDS's best reference of type `area` for the file's detector and
-   exposure start time, asked of `[pixel_area_map] crds_server` under
-   `[pixel_area_map] crds_context`, with a short timeout and one retry.
-3. The store's `index.json`, which the copying script writes: each
-   map's detector, useafter date and name. Intake takes its detector's
-   latest map at or before the exposure start, with a warning. The
-   index is as fresh as the script's last run.
+2. The store's newest index (`index-<UTC time written>-<hash>.json`),
+   which `sync-crds` writes: per detector, every `area` reference of
+   the operational CRDS context with the date it applies from. Intake
+   takes its detector's map in force at the exposure start. The index
+   is as fresh as the job's last run.
 
-When none gives a name, intake records none, with a warning, and the
-job succeeds: an unanswered CRDS query never fails an intake.
+CRDS is not asked ({ref}`ruling <decision-outside-data>`). When neither
+gives a name, intake records none, with a warning, and the job
+succeeds.
 
 The name is the converted file's `PAMREF` keyword and the `l2files`
 row's `pixel_area_map`, null when no name was found. The manifest records
-which of the three gave it. Under `lookup = false`, the base's value,
+which of the two gave it. Under `lookup = false`, the base's value,
 intake asks nothing and records none: a simulation's pixels are not the
-flight detectors', and a query by date would hand it an on-orbit map.
+flight detectors', and a choice by date would hand it an on-orbit map.
 
 If CRDS fills `meta.ref_file.area` in flight L2 files, step 1 gives the
-name with no change here, and steps 2 and 3 can be retired. The code
+name with no change here, and step 2 can be retired. The code
 marks each place with `TODO(crds-area-keyword)`.
 
 ## Declared outputs
@@ -189,9 +190,7 @@ too once it converts fluxes. Not in `dev`:
 | Key | Value | Meaning |
 |---|---|---|
 | `lookup` | false | intake asks for no pixel area map and records none; true, flight's overlay, finds the map's name ([above](#the-pixel-area-maps-name)) |
-| `store` | the run's overlay only | the URL prefix holding each map under its CRDS name, with `index.json`; filled by `scripts/copy_pixel_area_maps.py` before any run |
-| `crds_server` | `"https://roman-crds.stsci.edu"` | the server asked for the best reference, the psf stage's |
-| `crds_context` | `"roman-operational"` | the CRDS context the best reference is asked under |
+| `store` | empty | a run's own URL prefix holding each map under its CRDS name, with an index, read in place of `[crds_store]`'s `area/`; a location, so a run's `--set` only |
 
 Each dataset's values, and the measurement behind each, are on the
 [datasets](datasets) page. When the job names its dataset's Gaia

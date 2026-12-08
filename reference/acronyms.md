@@ -10,7 +10,7 @@ given its meaning in the pipeline instead.
 | Acronym | Meaning | Source |
 |---|---|---|
 | ASDF | Advanced Scientific Data Format, the format of Roman's WFI data products and of the L2 files the pipeline reads | [ASDF Standard](https://www.asdf-format.org/projects/asdf-standard/en/latest/) |
-| CRDS | Calibration Reference Data System, STScI's service for calibration reference files; the `psf` stage fetches the ePSF reference from it by name | [HST CRDS](https://hst-crds.stsci.edu/) |
+| CRDS | Calibration Reference Data System, STScI's service for calibration reference files; the pipeline's jobs read their reference files from its own store of them, by their CRDS names | [HST CRDS](https://hst-crds.stsci.edu/) |
 | DSC | Discrete Source Classifier, Gaia DR3's source classification; its probabilities are in `gaiaMatch` | [Gaia DR3 Apsis III](https://arxiv.org/abs/2206.06710) |
 | ePSF | effective PSF; the `psf` stage reduces the CRDS ePSF reference to the pipeline's science PSF | [difference](../system/difference) |
 | FITS | Flexible Image Transport System, the format of every image the pipeline writes after intake | [FITS Support Office](https://fits.gsfc.nasa.gov/) |

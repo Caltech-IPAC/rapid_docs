@@ -697,7 +697,7 @@ job records always name the code that ran. The new run, made live for
 the same dataset, continues from the dataset's official rows, so a fix
 in the middle of a drain resumes where the old run stopped. A Batch
 stage reads only files in the inputs bucket, the run's public source
-root and the CRDS server, and writes only under the scratch bucket's
+root and the reference store, and writes only under the scratch bucket's
 root.
 
 ### Spot, a probe
@@ -1063,8 +1063,8 @@ outside the image overrides them in its own body. Data locations are
 never in the shipped file: the import's source directory is its job's
 scope, the intake's source root is the run's own `[intake]
 source_root`, given in the settings overlay at `run create`, and the
-outputs root is the environment's. `[psf]` names the CRDS server and
-the stamp's size ([psf](psf)). `[batch.memory_mib]` holds each
+outputs root is the environment's. `[psf]` names the stamp's size
+([psf](psf)), and `[crds_store]` the reference store. `[batch.memory_mib]` holds each
 stage's memory ask (A job on Batch, above), `[batch.spot]` the Spot
 probe's three values when a run names them, and `[gate]` the quality
 gate's bounds. `[associate]` holds the association's values, which the
