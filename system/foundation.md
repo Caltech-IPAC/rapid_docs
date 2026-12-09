@@ -999,6 +999,15 @@ a retried batch's duplicate within one send; a set sent again (a rerun,
 the sweep) is a replay consumers tolerate, and nothing here is
 exactly-once.
 
+`rapidpipe publish --dataset <name> --topic <topic>` is the copy: every
+official packet set of the dataset, of whichever run and stamped or
+not, goes to the named topic through the same boundary, so a set the
+gate holds is not copied. A copy neither reads nor writes the stamp,
+which records a set's send to its run's own topic; nothing records a
+copy, a second one sends every set again, and the first set that fails
+stops it. It is how selected datasets reach a topic that outside
+consumers read, as a deliberate act apart from running.
+
 `rapidpipe publish --run <id>` is the recovery sweep and the verb that
 publishes again: it takes every official, unstamped set whose job ended
 more than about an hour ago, through the same boundary. A set inside
