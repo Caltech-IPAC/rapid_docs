@@ -306,14 +306,17 @@ official.
 
 The one exception is the object catalog
 ({ref}`ruling <decision-association-in-difference>`). The difference
-job reads the objects of its own run in each field its sources fall in
+job reads its dataset's objects, of every run
+({ref}`ruling <decision-objects-across-runs>`), in each field its sources fall in
 and those fields' neighbours, as they stand when it runs
 ({ref}`ruling <decision-association-by-source-field>`), and the packet job reads the trigger's objects, their official
 members and the forced-photometry window the same way. Each records
 exactly what it read, one `input` row per founding job or set seen,
-written by the publisher from the manifest's `reads`. The run scope
-keeps a recipe from reading another recipe's objects; the recorded read
-gives the same rows again. The same night run in another order founds
+written by the publisher from the manifest's `reads`. The dataset scope
+keeps a recipe from reading another dataset's objects; the recorded read
+names every job whose objects it read, so with the fields it read (its
+accepted sources' fields and their neighbours) it gives the same rows
+again. The same night run in another order founds
 some objects from a different epoch, so their ids differ, and a
 comparison across recipes goes through source memberships.
 
@@ -1439,7 +1442,8 @@ products; 7 to 10 on the operations.
 
 1. **Lineage closes.** Every published row names a published job and
    every job a run; every `job_inputs` row resolves to a published row
-   of its product and key; every binding, open or closed, names a
+   of its product and key (an object catalog read, keyed by its dataset
+   alone, to a row of that dataset); every binding, open or closed, names a
    published job's rows. No orphans either way.
 2. **Parquet and tables agree.** Each declared output's row count is
    the table's count for that job, and the manifest's checksums match
