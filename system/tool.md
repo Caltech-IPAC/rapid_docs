@@ -47,7 +47,7 @@ contract's `stage` and `selftest` commands were retired on 2026-10-25
 
 There is no command that lists runs or jobs, watches a run or cancels
 one job. To look: `run show`, `job show`, the loop's per-pass line, the
-pipeline repository's `scripts/check_run.sh` and `scripts/inspect_run.py`,
+pipeline repository's `scripts/check.py` (any check of a run, on request) and `scripts/inspect_run.py`,
 and the named queries in `database/queries.sql`. To end every job of a
 run, `run stop`; to cancel one Batch job: `aws batch terminate-job`.
 

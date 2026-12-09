@@ -134,16 +134,21 @@ the settings or the image change ([datasets](datasets)).
    and later passes the intakes, the reference, the difference and the
    packet. The sample drained in 9 to 15 minutes (runs 86, 87, 90 and 97, 2026-10-24).
 
-6. **Check the run.**
+6. **Check the run.** The account after every run is `rapidpipe run
+   account`. For a closer look, on request:
 
    ```sh
-   scripts/check_run.sh --run $RUN
+   python scripts/check.py --run $RUN
    ```
 
-   The script prints one line, `Check run N: CLEAN validate 6/6 <s> s
-   reader 1/1 <s> s consumer M/M <s> s` (each check followed by its
-   seconds), and exits 0. Any failure prints `FAIL`
-   and exits non-zero.
+   It prints one line per check, `<name>: <state>, <examined> of <in
+   scope> <unit>, <s> s`, the state `passed`, `sample passed`,
+   `failed` (with its first counter-example), `not completed` or `not
+   applicable`, and exits 1 on a failure, 2 when a check did not
+   complete. `--list` gives each check's contract and cost, `--only`
+   chooses checks, `--sample K` or `--full` the size and `--budget S`
+   each check's seconds. `scripts/check_run.sh`, the October
+   acceptance suite, is not run after production runs.
 7. **Close the test.** A test's dataset is live only while it runs
    (Ben, 2026-10-30): once the run is checked, close its live
    binding, the `live` id `run show` prints, so a loop started on it by

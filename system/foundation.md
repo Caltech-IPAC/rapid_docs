@@ -9,8 +9,9 @@ of the pipeline repository implements: `database/schema.sql`, the
 package `rapidpipe.foundation`, the stages `intake`, `import`, `psf`,
 `reference`, `difference` and `packet`, the loop, the quality gate, the
 Kafka publication, the reader `scripts/read_packets.py`, the run
-validation `scripts/validate_run.py`, the check script
-`scripts/check_run.sh` and the queries in `database/queries.sql`.
+validation `scripts/validate_run.py`, the on-request check toolbox
+`scripts/check.py`, the October acceptance suite `scripts/check_run.sh`
+and the queries in `database/queries.sql`.
 The schema's entity diagram,
 [`database/schema.svg`](https://github.com/Caltech-IPAC/rapid/blob/main/database/schema.svg),
 is drawn from `schema.sql` by `scripts/schema_diagram.py`.
@@ -1499,6 +1500,37 @@ that sent no packet as FAIL. Every run of the breadth part was checked
 with it, and every one was clean, as was every run of the second
 iteration: the injected footprint's on-demand run validated in 475 s
 and read 33,650 packets back in 388 s.
+
+That suite was the acceptance test of the rebuilt foundation, and it
+became a verdict after every run. At run 298's size (7,091 packet sets,
+2.58 billion forced rows) it costs about 88 hours and its `forced` check
+cannot finish, so the checks are now a toolbox a person uses on request,
+at the depth they choose, typically on a test run; nothing schedules it,
+and the account after every run is `rapidpipe run account` (Ben,
+2026-12-09). `scripts/check.py --run <id>` runs any named check, or all
+of them: `lineage`, `counts`, `tables`, `packets`, `reader`, `forced`,
+`delivery` and `bytes`, the scripts' own functions. A check that can be
+sampled examines a deterministic sample by default (packet sets at
+evenly spaced quantiles of their forced rows, published jobs evenly
+within each stage, sent sets evenly in job order), or every item with
+`--full`; `--budget` stops a check between items, or cancels its query,
+after so many seconds. Each check reports its state, how many items it
+examined of how many in scope, its first counter-example and its
+seconds. The states are distinct: `passed` (every item in scope),
+`sample passed`, `failed`, `not completed` (a budget or an error stopped
+it) and `not applicable` (nothing to examine): a check that examined
+nothing never reads as passed. There is no overall verdict word; the
+exit status is 1 on a failure and 2 when a check did not complete.
+`forced` holds every row it compares in memory, about 600 bytes a row,
+so by default it examines one set with its recorded predecessors and
+refuses `--full` above 20 million rows. Two pieces were cut: the
+validation script's embedded serial call of the reader, which the
+reader step ran again, and the `catalog` check, which under
+`alert_catalog = "xsources"` examined no row and passed. Nothing yet
+checks the contract of the `xobjects` and `xmemberships` catalog.
+`--twice A,B` stays in `validate_run.py`: it needs two executions of
+one key made for it. `check_run.sh` is kept for its callers, not for
+production runs.
 
 ## Measurements
 
