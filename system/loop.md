@@ -222,7 +222,7 @@ once, which is not a drain.
 rapidpipe loop --run <id> [--filters F146,...] [--scas 8,...] [--pointings VVV_EEEE,...] \
     [--passes 1,2,3] [--exposures PREFIX,...] [--programs 1049,...] [--stems STEM,...] \
     [--mjd LO-HI | --dates YYYY-MM-DD..YYYY-MM-DD] \
-    --job-definition <name:revision> [--job-queue <queue>] [--max-intake 100] [--interval 120] [--once]
+    --job-definition <name:revision> [--job-queue <queue>] [--max-intake 25] [--interval 30] [--once]
 rapidpipe loop --run <id> [selection] --local [--stage NAME]
 rapidpipe loop --run <id> [selection] --dry-run [--stage NAME]
 ```
@@ -438,9 +438,13 @@ Its order:
    their job ended: sent by a sweep, not by their own job.
 
 A pass submits at most the run's `[batch] max_submissions_per_pass`
-(1,000), in stage order, and reports the rest as `deferred`: the
+(250), in stage order, and reports the rest as `deferred`: the
 breadth night's 3,456 intakes submitted at once throttled the parameter
-store and 1,448 failed. With `--job-queue` the submissions go to that
+store and 1,448 failed. The number goes with the interval: 250 every
+30 s is the 1,000 every 120 s it was until 2026-12-09, and
+`--max-intake`'s default of 25 is likewise the 100 it was. Both rates
+are from that one night and are to be re-derived from the next large
+run. With `--job-queue` the submissions go to that
 queue; a run whose `[batch.spot]` names a Spot queue sends each stage's
 backlog there under the four rules of
 [Spot, a probe](foundation) and reports `queues` and `attempts`.
@@ -503,6 +507,9 @@ one JSON line: submitted and pending per stage, failed, held, new,
 admitted, listed, packets and sets produced, the reconcile's counts,
 drained, its time and the selection. The next pass starts `--interval`
 seconds after the last one started, or at once if the pass ran longer.
+The default is 30 s (120 s until 2026-12-09): a stage's jobs are planned
+on the pass after their input publishes, so the interval is the wait at
+each hand-off between stages, three of them from intake to packet.
 
 ## The reference bound
 
