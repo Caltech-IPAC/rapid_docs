@@ -2013,12 +2013,23 @@ cold queue.
   normalises against the run's own median, so a uniformly bad run
   passes it and rests on the absolute core and ring bounds alone
   (design gap, read 2026-10-28).
-- No retention or deletion rule. Prefixes are immutable, no task
+- No retention rule. Prefixes are immutable, no task
   deletes anything, scratch cleanup has been a hand-run PR, and the
   custody tiers the specification's scratch lifetime assumed were given
   up without a replacement; over a multi-year survey that is unbounded
   growth with no owner, and `run expire` has none either (design gap,
-  read 2026-10-28).
+  read 2026-10-28). Deletion itself is ruled: it is by dataset, never
+  by run, an administrator's deliberate act by hand (Ben, 2026-12-09).
+  A dataset is a closed world: its runs share its objects, references
+  and intake, later runs point at earlier runs' rows, and the schema
+  has no cascades, so nothing deletes a run. The pipeline repository's
+  `scripts/delete_dataset.py` lists a dataset's runs, the rows it holds
+  per table and its runs' output prefixes; with `--execute --confirm
+  NAME` it removes those rows in one transaction, finding every table's
+  rows of the dataset from the catalog and refusing, by name, a table
+  it cannot classify or a row of another dataset that names one of
+  them, and prints the prefixes for the administrator to delete by
+  hand. It deletes no file.
 - Arrival from the mission is not designed. The loop lists a source
   root on S3; the SOC or MAST delivery manifest, its completeness
   signal, what wakes the loop on new data and the service identity

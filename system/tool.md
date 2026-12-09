@@ -51,6 +51,16 @@ pipeline repository's `scripts/check_run.sh` and `scripts/inspect_run.py`,
 and the named queries in `database/queries.sql`. To end every job of a
 run, `run stop`; to cancel one Batch job: `aws batch terminate-job`.
 
+There is no command that deletes rows, and nothing deletes a run.
+Deletion is by dataset, an administrator's deliberate act by hand (Ben,
+2026-12-09), with the pipeline repository's `scripts/delete_dataset.py`:
+`--dataset NAME` lists the dataset's runs, its rows per table and its
+runs' output prefixes and changes nothing; `--dataset NAME --execute
+--confirm NAME` removes those rows in one transaction, or nothing when a
+row of another dataset names one of them, and prints the prefixes for
+the administrator to delete by hand ([foundation](foundation), the open
+design gaps).
+
 ## Exit codes
 
 Every `rapidpipe` process uses `rapidpipe/exitcodes.py` (`ExitCode`);
