@@ -360,11 +360,18 @@ transaction-scoped locks on the dataset and each of those fields, taken all
 at once or none in one statement that never waits (when one is held the
 publisher rolls back and tries again), the publisher reads the objects
 founded since the job's read in those fields, by jobs not in its
-recorded read, of any run. Two jobs founding either side of a boundary,
+recorded read, of any run. It finds those jobs in `job_fields`, which
+records the fields each job's rows went to, and reads only their
+objects, so the read's work follows what was founded since the job's
+read and not the fields' whole catalog
+({ref}`ruling <decision-publish-lock>`). Two jobs founding either side of a boundary,
 or of two runs at one star, share a lock, so they serialise, and no lock cycle can form. A founded object within the radius of one of them is
 not inserted; its memberships go to that object, each one whose source
 is within the radius of it, rebased to its origin. The manifest records
-the outcome as `reconcile`. Two epochs of one field in flight at once
+the outcome as `reconcile`. A job that founded no object has nothing to
+reconcile: its memberships are onto objects already published, so the
+publisher takes no lock for that catalog and reads nothing, and
+`reconcile` records `objects_between` as null. Two epochs of one field in flight at once
 therefore publish one object per star, whichever finishes first giving
 it its id. A membership onto an object the job read is kept as matched;
 a source that a job in flight founded nearby is not added to it, as a

@@ -529,6 +529,25 @@ rebased to its origin, instead of inserting a second. `dev`'s route,
 tolerate duplicates and merge later, changes object ids after alerts
 have carried them, and is not taken.
 
+The locks are held for as little as the reconcile needs
+({ref}`ruling <decision-publish-lock>`). A job takes them only for a
+catalog it founded an object in, `objects` or `xobjects` separately: a
+job that only joined objects already published has nothing to reconcile
+there, and its memberships load without a lock. Under the locks the
+publisher reads the objects of the jobs that filed rows under those
+fields and are neither the job nor in its recorded read, found through
+`job_fields` (`objects_unseen` and `xobjects_unseen`), then loads the
+catalog's rows, records `job_fields` and the job's read in `job_inputs`
+in one statement, binds and commits. Everything else loads in the same
+transaction before the locks are taken, once the job's fields read
+free: `sources` and `xsources`, and every table that has no field
+children, a difference's `diffimages` and `diffimmeta` among them. A
+try that then loses a lock rolls those loads back and makes them again
+at its next try, which is why the job's read, whose length grows with
+the run, stays under the locks. In run 313 (flight-kepler-9, 7,101
+differences, 2026-12-05) the `xsources` loads made again summed to
+77,006 s against 12,272 s of lock hold.
+
 **A superseded source set's memberships leave with it.** `dev`'s prune
 deleted members whose difference image was no longer best. Here
 official-ness of a membership is its source set's, so a re-differenced
