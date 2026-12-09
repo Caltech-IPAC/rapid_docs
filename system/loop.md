@@ -433,7 +433,8 @@ Its order:
    sends the official, unstamped sets whose jobs ended more than
    `SETTLE_S` (3,660 s) ago and the quality gate does not hold
    ([foundation](foundation), Publication to Kafka), and reports the sets
-   still inside that window as `waiting`, those the gate holds as `held`,
+   still inside that window that the gate would send as `waiting`, those
+   the gate holds, inside the window or past it, as `held`,
    and as `late` the run's sets stamped more than that window after
    their job ended: sent by a sweep, not by their own job.
 

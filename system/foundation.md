@@ -1011,7 +1011,10 @@ consumers read, as a deliberate act apart from running.
 `rapidpipe publish --run <id>` is the recovery sweep and the verb that
 publishes again: it takes every official, unstamped set whose job ended
 more than about an hour ago, through the same boundary. A set inside
-that window is its container's to send and is reported as `waiting`.
+that window is its container's to send and is reported as `waiting`,
+unless the gate holds it: the gate is asked for every unstamped set of
+the pass, so a held set is reported as `held` at once and never waits,
+the window being for a send that a held set has none of.
 The loop does not sweep and does not wait for a send: a pass that sent
 sets one at a time held submission behind them (2026-12-03), so the
 sweep is run beside a loop, as its own process, by whatever starts the
