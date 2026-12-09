@@ -216,6 +216,41 @@ The unit's main process must then be the loop itself (`exec` it from a
 wrapper script). `systemctl stop` sends SIGTERM and ends the loop at
 once, which is not a drain.
 
+## The run's account
+
+A loop whose pass drains, on its own or on request, prints the run's
+account as its last line on stdout, `{"account": ...}`, the same JSON
+`rapidpipe run account --run N` prints ([tool](tool.md)), so no person has
+to remember to ask for it. The account is read from the database alone:
+the run's jobs by stage and state with their failures grouped, what each
+L2 file the run took in became and what each of its differences' packet
+set became, its packet sets sent, held by the gate, inside their send
+window and unsent past it, its quality medians beside its dataset's
+earlier runs', and the input versions it saw. It informs one decision,
+whether someone in operations needs to look at the run, and gives no
+verdict on the products' content (Ben, 2026-12-09: the account is the one
+routine check after a run, in place of `check_run.sh`'s per-run suite).
+
+The loop's own exit code is unchanged by it. The account's exit codes,
+for `run account`: 1 when its `attention` names a reason a person should
+look (a failed or refused job, a packet set unsent past its send window,
+an L2 file or a difference unaccounted for), else 2 while work is
+outstanding (a job launched or running, a set inside its send window), so
+a caller asks again later, else 0. A packet job sends and stamps its own
+set, so a set is inside its window only when that send did not happen;
+a loop that drains then gives 2, and `run account` asked again once the
+window has passed gives the settled answer.
+
+An L2 file with no difference is not an error when the database explains
+it: a reference epoch (before `[reference.selection] before_mjd`), no
+reference for its field and filter, or a reference job pending or failed.
+One with an official reference, no difference job and nothing of the run
+pending counts as `no_difference` without being called an error, since a
+loop's `--mjd` or `--dates` window keeps a row from its difference and is
+recorded nowhere. A published difference always gets a packet set (an
+empty one when it has no trigger), so one with none and nothing pending
+is `unaccounted`.
+
 ## The selection
 
 ```
