@@ -1009,9 +1009,16 @@ stops it. It is how selected datasets reach a topic that outside
 consumers read, as a deliberate act apart from running.
 
 `rapidpipe publish --run <id>` is the recovery sweep and the verb that
-publishes again: it takes every official, unstamped set whose job ended
-more than about an hour ago, through the same boundary. A set inside
-that window is its container's to send and is reported as `waiting`,
+publishes again: it takes every official, unstamped set whose container
+can no longer send it, through the same boundary. A job records its end
+when it publishes, before it sends, so its end opens a window of about an
+hour (`SETTLE_S`, twice the send timeout and a margin); but Batch says
+when the container has ended, and a set whose Batch job has ended, or is
+no longer listed, is the sweep's at once: the stamp is committed before
+the process exits, so an unstamped set of an ended container is one
+nobody else will send. The clock stands only where Batch cannot answer
+(a job run outside Batch, a describe call that failed). A set still
+its container's to send is reported as `waiting`,
 unless the gate holds it: the gate is asked for every unstamped set of
 the pass, so a held set is reported as `held` at once and never waits,
 the window being for a send that a held set has none of.
