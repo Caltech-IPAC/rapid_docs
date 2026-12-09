@@ -24,7 +24,7 @@ alerts are current within about an hour of the image's delivery to
 RAPID ({ref}`latency <decision-latency>`).
 
 What an alert contains, field by field, is on the [alert
-packet](../system/alerts.md#the-alert-packet-schema-0009) page.
+packet](../system/alerts.md#the-alert-packet-schema-0010) page.
 
 The pipeline's software is public under the BSD 3-Clause License, and
 this site's text under CC BY 4.0 ([Project](../project/index)).
