@@ -340,8 +340,11 @@ wherever on the image that is. It reads the dataset's objects in those
 fields and their neighbours in one short query, the objects every
 published difference job of the dataset has founded there, of any run
 ({ref}`ruling <decision-objects-across-runs>`), and records that
-read exactly: one `objects` input per (field, founding job) it saw, in
-the manifest's `reads`, which the publisher writes to `job_inputs`.
+read exactly: one `objects` input per founding job it saw, keyed by the
+dataset, however many fields that job's objects were read in, in the
+manifest's `reads`, which the publisher writes to `job_inputs`
+({ref}`ruling <decision-catalog-reads-by-job>`). The xobjects read is
+recorded the same way, as `xobjects` inputs.
 This is the one input read at execution rather than named at launch.
 It then runs `dev`'s first crossmatch pass in memory over every
 accepted source: a source matches every object within `match_radius`,
