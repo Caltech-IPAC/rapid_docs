@@ -18,31 +18,29 @@ downloaded from MAST. Each file contains the science image with its
 associated uncertainty and data-quality (DQ) arrays, a generalized WCS
 that has been fitted to Gaia, and the photometric calibration.
 
-The filename gives the program, pass, visit, exposure, SCA and filter.
-These are checked against the metadata in the file, and processing of
-the file is halted if there is a discrepancy.
-
 ## Masked Pixels
 
 Pixels with any of the DQ flags in the following table are set to NaN
 in the science, uncertainty and variance arrays, so that they are
-excluded from all downstream measurements.
+excluded from all downstream measurements. The flags are the Roman
+pixel DQ flags, which are defined on the
+[Data Quality Information](https://roman-docs.stsci.edu/data-handbook/wfi-data-levels-and-products/data-quality-information)
+page of the Roman documentation (RDox).
 
-| DQ flag | Definition |
-|---|---|
-| DO_NOT_USE | Pixel marked unusable by the calibration |
-| SATURATED | Pixel saturated during the exposure |
-| DEAD | Dead pixel |
-| HOT | Hot pixel |
-| WARM | Warm pixel |
-| NONLINEAR | Highly nonlinear response |
-| NO_LIN_CORR | No linearity correction available |
-| UNRELIABLE_FLAT | Flat field at the pixel is unreliable |
-| OTHER_BAD_PIXEL | Other bad pixel |
+| Bit | Value | DQ flag | Definition |
+|---|---|---|---|
+| 0 | 1 | DO_NOT_USE | Pixel marked unusable by the calibration |
+| 1 | 2 | SATURATED | Pixel saturated during the exposure |
+| 10 | 1024 | DEAD | Dead pixel |
+| 11 | 2048 | HOT | Hot pixel |
+| 12 | 4096 | WARM | Warm pixel |
+| 16 | 65536 | NONLINEAR | Highly nonlinear response |
+| 20 | 1048576 | NO_LIN_CORR | No linearity correction available |
+| 25 | 33554432 | UNRELIABLE_FLAT | Flat field at the pixel is unreliable |
+| 30 | 1073741824 | OTHER_BAD_PIXEL | Other bad pixel |
 
-For early flight science images, the SATURATED flag is set for 0.001%
-to 0.002% of the pixels in an image. These are the cores of saturated
-stars, for which the measured fluxes would otherwise be incorrect.
+The sum of these values, 1108417539, is the bitmask that is applied to
+the DQ array.
 
 ```{note}
 SCA 12 (WFI12) has a guide-window ghost that is not flagged in the DQ
@@ -71,15 +69,6 @@ this time.
 The zero point of a science image is taken from the photometry metadata
 of its L2 file. It is the AB magnitude of a source that gives 1 DN/s.
 
-Note that this zero point assumes that all pixels subtend the nominal
-sky area of the SCA. The actual pixel area varies across an SCA, by
-2.5% for WFI01 and 3.3% for WFI16. The pixel area map (PAM) from STScI
-gives the area of each pixel relative to the nominal area, and there is
-one PAM per SCA for all filters. The PAM applicable to the science
-image, for the given SCA and exposure date, is recorded in the intake
-step. Later, during alert production, each flux is multiplied by the
-PAM value at the source position (see [Photometry](photometry)).
-
 ## Limiting Magnitude
 
 The 5-sigma point-source limiting magnitude of the science image is
@@ -89,25 +78,15 @@ science-image PSF for the given filter and SCA (see
 
 ## Sky Position
 
+The RAPID pipeline divides the sky into fixed [sky tiles](../reference/tiling) and calls each one a field.
 The following are computed from the WCS: the sky positions of the image
-center and four corners, the [sky tile](../reference/tiling) (field)
+center and four corners, the field
 containing the image center, all sky tiles that the image overlaps
 (excluding a 25-pixel border), and the HEALPix indexes of the image
-center. The list of overlapped sky tiles determines the reference
-images to which the science image can contribute.
+center.
 
 ## Astrometric Check
 
-The WCS of the science image is compared with Gaia DR3. Each isolated
-Gaia star in the image is propagated to the mid-exposure time using its
-proper motion, its pixel position is predicted from the WCS, and the
-median offset between the measured and predicted positions is recorded,
-along with the number of stars used. Note that the offset is computed
-as a check for every science image, and that no correction is applied.
-
-Accounting for proper motion is important. At the Gaia DR3 epoch of
-2016.0, the same comparison for early flight science images gave
-offsets as large as 0.56 pixels in y, almost all of which was due to
-stellar motion. With the stars propagated to the mid-exposure time, the
-median offsets were −0.09 to −0.05 pixels in x and −0.06 to −0.04
-pixels in y.
+The WCS of each science image is checked. The median offset between every isolated
+Gaia star in the image and its pixel position calculated and recorded
+along with the number of stars used.
