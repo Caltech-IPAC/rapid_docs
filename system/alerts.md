@@ -79,7 +79,7 @@ Where the code says more than the doc string, or says something else:
   ({ref}`ruling <decision-real-first-detection>`).
 - Every time in a packet is the exposure's midpoint, `midpointMjd`'s
   definition: the L2 row's stored mid-time, else its start plus half its
-  exposure time. That holds for `validityStartMjd`, the per-band slopes,
+  exposure time. That holds for the per-band slopes,
   `firstRefMjd` and `lastRefMjd` (each reference frame's), the epoch the
   Gaia positions are propagated to, and the time the solar-system
   predictions are made for. `timeProcessedMjd`, the one time that is
@@ -213,7 +213,7 @@ Individual source detection on a difference image.
 | `apFlux` | float, nullable | yes | Aperture flux on difference image [nJy] |
 | `apFluxErr` | float, nullable | yes | Uncertainty in apFlux [nJy] |
 | `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on [mag] |
-| `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the source position |
+| `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the source position (null=no map) |
 | `scienceFlux` | float, nullable | no, always null | Forced PSF flux on science image (stub) [nJy] |
 | `scienceFluxErr` | float, nullable | no, always null | Uncertainty in scienceFlux (stub) [nJy] |
 | `refFlux` | float, nullable | no, always null | Forced PSF flux on reference image (stub) [nJy] |
@@ -294,15 +294,14 @@ Astronomical object derived from DIASources.
 | `diaObjectId` | long | yes | Unique identifier for this object |
 | `ra0` | double | yes | Right ascension of the object's first associated detection; ICRS [deg] |
 | `dec0` | double | yes | Declination of the object's first associated detection; ICRS [deg] |
-| `ra` | double, nullable | yes | Mean right ascension of object centroid; ICRS [deg] |
-| `dec` | double, nullable | yes | Mean declination of object centroid; ICRS [deg] |
-| `raSigma` | float, nullable | yes | Standard deviation of associated right ascensions [deg] |
-| `decSigma` | float, nullable | yes | Standard deviation of associated declinations [deg] |
-| `nDiaSources` | int | yes | Total number of associated DIASources, over the whole history |
-| `nDiaCoverage` | int, nullable | yes | Number of L2 images whose footprint held the object position, over the whole history |
+| `ra` | double | yes | Mean right ascension of object centroid; ICRS [deg] |
+| `dec` | double | yes | Mean declination of object centroid; ICRS [deg] |
+| `raSigma` | float | yes | Standard deviation of associated right ascensions, times cos(dec) [deg] |
+| `decSigma` | float | yes | Standard deviation of associated declinations [deg] |
+| `nDiaSources` | int | yes | Number of associated DIASources, up to and including the trigger |
+| `nCoverage` | int, nullable | yes | Number of L2 images whose footprint holds the object position, up to and including the trigger's |
 | `firstDiaSourceMjd` | double | yes | MJD of earliest associated diaSource (UTC scale) [MJD] |
 | `lastDiaSourceMjd` | double, nullable | yes | MJD of latest associated diaSource (UTC scale) [MJD] |
-| `validityStartMjd` | double | yes | Start of validity interval for this object summary (UTC scale) [MJD] |
 | `photoZ` | float, nullable | no, always null | Photometric redshift of the object or its host (stub) |
 | `photoZErr` | float, nullable | no, always null | Uncertainty of photoZ (stub) |
 | `F062PsfFluxMean` | float, nullable | yes | Mean PSF flux in F062 [nJy] |
@@ -369,6 +368,8 @@ Astronomical object derived from DIASources.
 | `F213PsfFluxMax` | float, nullable | yes | Maximum PSF flux in F213 [nJy] |
 | `F213PsfFluxMaxSlope` | float, nullable | yes | Maximum slope of PSF flux between any two F213 epochs [nJy/day] |
 | `F213PsfFluxErrMean` | float, nullable | yes | Mean of PSF flux errors in F213 [nJy] |
+
+Declared but not in the schema: `validityStartMjd`.
 
 ### The `ssMatch` record
 
