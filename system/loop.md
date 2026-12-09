@@ -134,16 +134,21 @@ the settings or the image change ([datasets](datasets)).
    and later passes the intakes, the reference, the difference and the
    packet. The sample drained in 9 to 15 minutes (runs 86, 87, 90 and 97, 2026-10-24).
 
-6. **Check the run.**
+6. **Check the run.** The account after every run is `rapidpipe run
+   account`. For a closer look, on request:
 
    ```sh
-   scripts/check_run.sh --run $RUN
+   python scripts/check.py --run $RUN
    ```
 
-   The script prints one line, `Check run N: CLEAN validate 6/6 <s> s
-   reader 1/1 <s> s consumer M/M <s> s` (each check followed by its
-   seconds), and exits 0. Any failure prints `FAIL`
-   and exits non-zero.
+   It prints one line per check, `<name>: <state>, <examined> of <in
+   scope> <unit>, <s> s`, the state `passed`, `sample passed`,
+   `failed` (with its first counter-example), `not completed` or `not
+   applicable`, and exits 1 on a failure, 2 when a check did not
+   complete. `--list` gives each check's contract and cost, `--only`
+   chooses checks, `--sample K` or `--full` the size and `--budget S`
+   each check's seconds. `scripts/check_run.sh`, the October
+   acceptance suite, is not run after production runs.
 7. **Close the test.** A test's dataset is live only while it runs
    (Ben, 2026-10-30): once the run is checked, close its live
    binding, the `live` id `run show` prints, so a loop started on it by
@@ -475,13 +480,14 @@ Its order:
    send: a packet job sends its own set as its last act. The recovery
    sweep for a set whose job died before its acknowledgements is
    `rapidpipe publish --run`, run beside the loop as its own process: it
-   sends the official, unstamped sets whose jobs ended more than
-   `SETTLE_S` (3,660 s) ago and the quality gate does not hold
+   sends the official, unstamped sets whose Batch job has ended, or,
+   where Batch cannot say, whose jobs ended more than `SETTLE_S`
+   (3,660 s) ago, and that the quality gate does not hold
    ([foundation](foundation), Publication to Kafka), and reports the sets
-   still inside that window that the gate would send as `waiting`, those
-   the gate holds, inside the window or past it, as `held`,
-   and as `late` the run's sets stamped more than that window after
-   their job ended: sent by a sweep, not by their own job.
+   still their container's to send that the gate would send as
+   `waiting`, those the gate holds as `held`, and as `late` the run's
+   sets stamped more than `SETTLE_S` after their job ended, a lower
+   bound on those a sweep sent.
 
 A pass submits at most the run's `[batch] max_submissions_per_pass`
 (250), in stage order, and reports the rest as `deferred`: the

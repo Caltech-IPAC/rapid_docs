@@ -9,8 +9,9 @@ of the pipeline repository implements: `database/schema.sql`, the
 package `rapidpipe.foundation`, the stages `intake`, `import`, `psf`,
 `reference`, `difference` and `packet`, the loop, the quality gate, the
 Kafka publication, the reader `scripts/read_packets.py`, the run
-validation `scripts/validate_run.py`, the check script
-`scripts/check_run.sh` and the queries in `database/queries.sql`.
+validation `scripts/validate_run.py`, the on-request check toolbox
+`scripts/check.py`, the October acceptance suite `scripts/check_run.sh`
+and the queries in `database/queries.sql`.
 The schema's entity diagram,
 [`database/schema.svg`](https://github.com/Caltech-IPAC/rapid/blob/main/database/schema.svg),
 is drawn from `schema.sql` by `scripts/schema_diagram.py`.
@@ -1009,9 +1010,16 @@ stops it. It is how selected datasets reach a topic that outside
 consumers read, as a deliberate act apart from running.
 
 `rapidpipe publish --run <id>` is the recovery sweep and the verb that
-publishes again: it takes every official, unstamped set whose job ended
-more than about an hour ago, through the same boundary. A set inside
-that window is its container's to send and is reported as `waiting`,
+publishes again: it takes every official, unstamped set whose container
+can no longer send it, through the same boundary. A job records its end
+when it publishes, before it sends, so its end opens a window of about an
+hour (`SETTLE_S`, twice the send timeout and a margin); but Batch says
+when the container has ended, and a set whose Batch job has ended, or is
+no longer listed, is the sweep's at once: the stamp is committed before
+the process exits, so an unstamped set of an ended container is one
+nobody else will send. The clock stands only where Batch cannot answer
+(a job run outside Batch, a describe call that failed). A set still
+its container's to send is reported as `waiting`,
 unless the gate holds it: the gate is asked for every unstamped set of
 the pass, so a held set is reported as `held` at once and never waits,
 the window being for a send that a held set has none of.
@@ -1499,6 +1507,37 @@ that sent no packet as FAIL. Every run of the breadth part was checked
 with it, and every one was clean, as was every run of the second
 iteration: the injected footprint's on-demand run validated in 475 s
 and read 33,650 packets back in 388 s.
+
+That suite was the acceptance test of the rebuilt foundation, and it
+became a verdict after every run. At run 298's size (7,091 packet sets,
+2.58 billion forced rows) it costs about 88 hours and its `forced` check
+cannot finish, so the checks are now a toolbox a person uses on request,
+at the depth they choose, typically on a test run; nothing schedules it,
+and the account after every run is `rapidpipe run account` (Ben,
+2026-12-09). `scripts/check.py --run <id>` runs any named check, or all
+of them: `lineage`, `counts`, `tables`, `packets`, `reader`, `forced`,
+`delivery` and `bytes`, the scripts' own functions. A check that can be
+sampled examines a deterministic sample by default (packet sets at
+evenly spaced quantiles of their forced rows, published jobs evenly
+within each stage, sent sets evenly in job order), or every item with
+`--full`; `--budget` stops a check between items, or cancels its query,
+after so many seconds. Each check reports its state, how many items it
+examined of how many in scope, its first counter-example and its
+seconds. The states are distinct: `passed` (every item in scope),
+`sample passed`, `failed`, `not completed` (a budget or an error stopped
+it) and `not applicable` (nothing to examine): a check that examined
+nothing never reads as passed. There is no overall verdict word; the
+exit status is 1 on a failure and 2 when a check did not complete.
+`forced` holds every row it compares in memory, about 600 bytes a row,
+so by default it examines one set with its recorded predecessors and
+refuses `--full` above 20 million rows. Two pieces were cut: the
+validation script's embedded serial call of the reader, which the
+reader step ran again, and the `catalog` check, which under
+`alert_catalog = "xsources"` examined no row and passed. Nothing yet
+checks the contract of the `xobjects` and `xmemberships` catalog.
+`--twice A,B` stays in `validate_run.py`: it needs two executions of
+one key made for it. `check_run.sh` is kept for its callers, not for
+production runs.
 
 ## Measurements
 
@@ -2013,12 +2052,23 @@ cold queue.
   normalises against the run's own median, so a uniformly bad run
   passes it and rests on the absolute core and ring bounds alone
   (design gap, read 2026-10-28).
-- No retention or deletion rule. Prefixes are immutable, no task
+- No retention rule. Prefixes are immutable, no task
   deletes anything, scratch cleanup has been a hand-run PR, and the
   custody tiers the specification's scratch lifetime assumed were given
   up without a replacement; over a multi-year survey that is unbounded
   growth with no owner, and `run expire` has none either (design gap,
-  read 2026-10-28).
+  read 2026-10-28). Deletion itself is ruled: it is by dataset, never
+  by run, an administrator's deliberate act by hand (Ben, 2026-12-09).
+  A dataset is a closed world: its runs share its objects, references
+  and intake, later runs point at earlier runs' rows, and the schema
+  has no cascades, so nothing deletes a run. The pipeline repository's
+  `scripts/delete_dataset.py` lists a dataset's runs, the rows it holds
+  per table and its runs' output prefixes; with `--execute --confirm
+  NAME` it removes those rows in one transaction, finding every table's
+  rows of the dataset from the catalog and refusing, by name, a table
+  it cannot classify or a row of another dataset that names one of
+  them, and prints the prefixes for the administrator to delete by
+  hand. It deletes no file.
 - Arrival from the mission is not designed. The loop lists a source
   root on S3; the SOC or MAST delivery manifest, its completeness
   signal, what wakes the loop on new data and the service identity
