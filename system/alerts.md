@@ -127,7 +127,11 @@ Where the code says more than the doc string, or says something else:
 - Each cutout is a FITS file as fpack writes it: an empty primary HDU
   and the image as a RICE tile-compressed extension (HDU 1), lossy, its
   pixels quantized to a quarter of the background noise;
-  `rapid_alert_packet.read_cutout` reads one.
+  `rapid_alert_packet.read_cutout` reads one. Its pixels are not nJy:
+  HDU 1's `BUNIT` gives their unit, copied from the parent image, or
+  `DN/s` when the parent's header has none (all three parents are in
+  DN/s: the science image is divided by its exposure time, the reference
+  is gain-matched onto it, and the difference is their subtraction).
 - A source triggers a packet when its SExtractor `FLAGS` are 0, of
   either sign, and at most `[packet] max_alerts` (2,000) packets are made
   per source set, the highest absolute S/N first. `psfFitFlags` is the
@@ -165,7 +169,7 @@ Top-level alert record.
 | `timeProcessedMjd` | double | yes | Time the alert was assembled (UTC scale) [MJD] |
 | `diaSourceId` | long | yes | Identifier of the triggering diaSource |
 | `diaSource` | diaSource | yes | Triggering source detection |
-| `prvDiaSources` | array of diaSource, nullable | yes | Previous detections of the same object |
+| `prvDiaSources` | array of diaSource | yes | Previous detections of the same object |
 | `diaObject` | diaObject | yes | Summary object record |
 | `prvDiaForcedSources` | array of diaForcedSource, nullable | yes | Forced photometry history at the object position |
 | `ssMatches` | array of ssMatch, nullable | when the solar-system match runs | Nearest known solar system objects (null=not run) |
@@ -288,15 +292,15 @@ Astronomical object derived from DIASources.
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
 | `diaObjectId` | long | yes | Unique identifier for this object |
-| `ra0` | double | yes | First measured right ascension of object centroid; ICRS [deg] |
-| `dec0` | double | yes | First measured declination of object centroid; ICRS [deg] |
-| `meanRa` | double, nullable | yes | Mean right ascension of object centroid; ICRS [deg] |
-| `meanDec` | double, nullable | yes | Mean declination of object centroid; ICRS [deg] |
+| `ra0` | double | yes | Right ascension of the object's first associated detection; ICRS [deg] |
+| `dec0` | double | yes | Declination of the object's first associated detection; ICRS [deg] |
+| `ra` | double, nullable | yes | Mean right ascension of object centroid; ICRS [deg] |
+| `dec` | double, nullable | yes | Mean declination of object centroid; ICRS [deg] |
 | `raSigma` | float, nullable | yes | Standard deviation of associated right ascensions [deg] |
 | `decSigma` | float, nullable | yes | Standard deviation of associated declinations [deg] |
 | `nDiaSources` | int | yes | Total number of associated DIASources, over the whole history |
 | `nDiaCoverage` | int, nullable | yes | Number of L2 images whose footprint held the object position, over the whole history |
-| `firstDiaSourceMjd` | double, nullable | yes | MJD of earliest associated diaSource (UTC scale) [MJD] |
+| `firstDiaSourceMjd` | double | yes | MJD of earliest associated diaSource (UTC scale) [MJD] |
 | `lastDiaSourceMjd` | double, nullable | yes | MJD of latest associated diaSource (UTC scale) [MJD] |
 | `validityStartMjd` | double | yes | Start of validity interval for this object summary (UTC scale) [MJD] |
 | `photoZ` | float, nullable | no, always null | Photometric redshift of the object or its host (stub) |
