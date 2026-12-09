@@ -430,13 +430,14 @@ Its order:
    send: a packet job sends its own set as its last act. The recovery
    sweep for a set whose job died before its acknowledgements is
    `rapidpipe publish --run`, run beside the loop as its own process: it
-   sends the official, unstamped sets whose jobs ended more than
-   `SETTLE_S` (3,660 s) ago and the quality gate does not hold
+   sends the official, unstamped sets whose Batch job has ended, or,
+   where Batch cannot say, whose jobs ended more than `SETTLE_S`
+   (3,660 s) ago, and that the quality gate does not hold
    ([foundation](foundation), Publication to Kafka), and reports the sets
-   still inside that window that the gate would send as `waiting`, those
-   the gate holds, inside the window or past it, as `held`,
-   and as `late` the run's sets stamped more than that window after
-   their job ended: sent by a sweep, not by their own job.
+   still their container's to send that the gate would send as
+   `waiting`, those the gate holds as `held`, and as `late` the run's
+   sets stamped more than `SETTLE_S` after their job ended, a lower
+   bound on those a sweep sent.
 
 A pass submits at most the run's `[batch] max_submissions_per_pass`
 (250), in stage order, and reports the rest as `deferred`: the
