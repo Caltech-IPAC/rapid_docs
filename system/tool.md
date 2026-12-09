@@ -55,11 +55,22 @@ run, `run stop`; to cancel one Batch job: `aws batch terminate-job`.
 There is no command that deletes rows, and nothing deletes a run.
 Deletion is by dataset, an administrator's deliberate act by hand (Ben,
 2026-12-09), with the pipeline repository's `scripts/delete_dataset.py`:
-`--dataset NAME` lists the dataset's runs, its rows per table and its
-runs' output prefixes and changes nothing; `--dataset NAME --execute
---confirm NAME` removes those rows in one transaction, or nothing when a
-row of another dataset names one of them, and prints the prefixes for
-the administrator to delete by hand ([foundation](foundation), the open
+`--dataset NAME` lists the dataset's runs, its rows per table, the
+child tables it would drop or clear and its runs' output prefixes, and
+changes nothing; it reads with any login, the pipeline's included, and
+refuses when a row of another dataset names one of the dataset's rows.
+The removal runs as the schema's owner, who logs in only on the database
+host, so on the estate it takes two steps: `--dataset NAME --sql FILE
+--confirm NAME` writes the whole removal as one SQL transaction, and
+`bin/rapidctl db apply rapid FILE` in a rapid_systems checkout runs it
+there as `postgres`, as it runs a dated schema file. The file first locks
+the dataset's rows and stops, removing nothing, if the dataset has
+changed since the plan (other runs, another number of jobs, a job not
+yet ended) or if a row of another dataset now names one of its rows or
+shares a child it would drop. `--dataset NAME --execute --confirm NAME`
+runs the same statements on its own connection, for a login that is the
+owner's (the tests' database). Either prints the prefixes for the
+administrator to delete by hand ([foundation](foundation), the open
 design gaps).
 
 ## Exit codes

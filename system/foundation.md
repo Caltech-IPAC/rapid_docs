@@ -2090,12 +2090,17 @@ cold queue.
   and intake, later runs point at earlier runs' rows, and the schema
   has no cascades, so nothing deletes a run. The pipeline repository's
   `scripts/delete_dataset.py` lists a dataset's runs, the rows it holds
-  per table and its runs' output prefixes; with `--execute --confirm
-  NAME` it removes those rows in one transaction, finding every table's
-  rows of the dataset from the catalog and refusing, by name, a table
-  it cannot classify or a row of another dataset that names one of
-  them, and prints the prefixes for the administrator to delete by
-  hand. It deletes no file.
+  per table and its runs' output prefixes, finding every table's rows of
+  the dataset from the catalog and refusing, by name, a table it cannot
+  classify or a row of another dataset that names one of them. With
+  `--sql FILE --confirm NAME` it writes their removal as one SQL
+  transaction, which `rapidctl db apply` runs on the database host as
+  the schema's owner (the [tool](tool) page has the steps); the
+  transaction locks the dataset's rows, stops if the dataset has changed
+  since the plan, checks the foreign keys again and drops a child table
+  only if it still holds the dataset's rows alone. `--execute` runs the
+  same statements on an owner's connection. It prints the prefixes for
+  the administrator to delete by hand and deletes no file.
 - Arrival from the mission is not designed. The loop lists a source
   root on S3; the SOC or MAST delivery manifest, its completeness
   signal, what wakes the loop on new data and the service identity
