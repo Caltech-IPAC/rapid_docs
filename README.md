@@ -5,7 +5,7 @@ Differencing), built with [Sphinx](https://www.sphinx-doc.org/) and the
 [MyST parser](https://myst-parser.readthedocs.io/), hosted on Read the
 Docs.
 
-This branch is the slim, science-only site: the System section
+This branch is the slim, science-only site: the RAPID Pipeline section
 describes what the pipeline does to the data, for one dataset of flight
 images, without implementation or operations detail.
 

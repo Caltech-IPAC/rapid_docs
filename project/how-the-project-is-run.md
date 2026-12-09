@@ -25,6 +25,6 @@ their discussion, and Git history records changes.
 
 ## Documentation
 
-The [System](../system/index) pages describe what the pipeline does to
+The [RAPID Pipeline](../system/index) pages describe what the pipeline does to
 the data, independently of its authors. They are updated in place as
 the pipeline changes.
