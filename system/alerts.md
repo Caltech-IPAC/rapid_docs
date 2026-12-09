@@ -67,9 +67,9 @@ Where the code says more than the doc string, or says something else:
   `diaObjectId` is the object's `xaid`, which the database keys together
   with the object's dataset, field and founding job; it is in the
   `diaObject` record alone, as every detection's would be the same.
-  `dataset` is in each `diaSource` and `diaForcedSource`, not once per
-  alert, since an object's detections may come from more than one
-  dataset; `expId` and `diffImageId` are unique within it.
+  No record carries the dataset in 00.10, until later restructures of
+  the schema settle where it belongs; `expId` and `diffImageId` are
+  unique within a dataset.
 - `nDiaSources` counts the object's detections up to and including the
   trigger. The doc string's "over the whole history" is the older
   wording, kept with the schema files. `firstDiaSourceMjd` and
@@ -193,7 +193,6 @@ Individual source detection on a difference image.
 | `diaSourceId` | long | yes | Unique identifier for this source detection |
 | `expId` | long | yes | RAPID pipeline exposure identifier |
 | `detector` | int | yes | Detector (SCA) number |
-| `dataset` | string | yes | RAPID dataset of this detection |
 | `midpointMjd` | double | yes | Mid-observation time of the exposure (UTC scale) [MJD] |
 | `timeProcessedMjd` | double, nullable | yes | Time alert was processed (UTC scale) [MJD] |
 | `exposureTime` | float, nullable | yes | Exposure time [s] |
@@ -258,7 +257,7 @@ Individual source detection on a difference image.
 | `survey` | string, nullable | yes | Survey title of the program (null=program not associated) |
 | `programCategory` | string, nullable | yes | Category of the program, e.g. CCS=core community survey, COM=commissioning (null=program not associated) |
 
-Declared but not in the schema: `ssObjectId`, `timeWithdrawnMjd`, `trailFlux`, `trailFluxErr`, `trailLength`, `trailAngle`, `dipoleMeanFlux`, `dipoleFluxErr`, `dipoleLength`, `dipoleAngle`, `pixelFlagsSaturated`, `pixelFlagsBad`, `pixelFlagsEdge`, `pixelFlagsCr`, `apFluxFlag`, `scienceFluxFlag`, `refFluxFlag`.
+Declared but not in the schema: `dataset`, `ssObjectId`, `timeWithdrawnMjd`, `trailFlux`, `trailFluxErr`, `trailLength`, `trailAngle`, `dipoleMeanFlux`, `dipoleFluxErr`, `dipoleLength`, `dipoleAngle`, `pixelFlagsSaturated`, `pixelFlagsBad`, `pixelFlagsEdge`, `pixelFlagsCr`, `apFluxFlag`, `scienceFluxFlag`, `refFluxFlag`.
 
 ### The `diaForcedSource` record
 
@@ -269,7 +268,6 @@ Forced photometry measurement at a diaObject position.
 | `diaForcedSourceId` | long | yes | Unique identifier for this forced source measurement |
 | `expId` | long | yes | RAPID pipeline exposure identifier |
 | `detector` | int | yes | Detector (SCA) number |
-| `dataset` | string | yes | RAPID dataset of the measured image |
 | `ra` | double | yes | Right ascension of forced measurement position; ICRS [deg] |
 | `dec` | double | yes | Declination of forced measurement position; ICRS [deg] |
 | `band` | string | yes | Filter band name |
@@ -283,7 +281,7 @@ Forced photometry measurement at a diaObject position.
 | `midpointMjd` | double | yes | Mid-observation time of the measured exposure (UTC scale) [MJD] |
 | `timeProcessedMjd` | double | yes | Time measurement was processed (UTC scale) [MJD] |
 
-Declared but not in the schema: `timeWithdrawnMjd`.
+Declared but not in the schema: `dataset`, `timeWithdrawnMjd`.
 
 ### The `diaObject` record
 
@@ -382,7 +380,7 @@ Known solar system object predicted near the triggering source.
 | `dec` | double | yes | Predicted declination of the object at midpointMjd; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the object, East of North [deg] |
-| `magV` | float, nullable | yes | Predicted V-band magnitude from MPC H/G (null=no catalogued H) [mag] |
+| `predVMag` | float, nullable | yes | Predicted V-band magnitude from MPC H/G (null=no catalogued H) [mag] |
 
 ### The `refMatch` record
 
