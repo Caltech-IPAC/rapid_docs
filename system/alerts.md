@@ -69,7 +69,7 @@ Where the code says more than the doc string, or says something else:
   `diaObject` record alone, as every detection's would be the same.
   `dataset` is in each `diaSource` and `diaForcedSource`, not once per
   alert, since an object's detections may come from more than one
-  dataset; `expId` and `pid` are unique within it.
+  dataset; `expId` and `diffImageId` are unique within it.
 - `nDiaSources` counts the object's detections up to and including the
   trigger. The doc string's "over the whole history" is the older
   wording, kept with the schema files. `firstDiaSourceMjd` and
@@ -114,9 +114,16 @@ Where the code says more than the doc string, or says something else:
   match nothing, and in the bulge the chance-coincidence rate at 1 arcsec
   is about 0.3 per detection: cut on `sep`. `isSSCandidate` is true when
   a known object is predicted within 0.5 arcsec. A Gaia or NED-LVS flag
-  (`variable`, `nonSingleStar`, `inQsoCandidates`, `inGalaxyCandidates`,
+  (`photVariableFlag`, `nonSingleStar`, `inQsoCandidates`, `inGalaxyCandidates`,
   `duplicatedSource`, `ipdFracMultiPeak`, `zQual`, `diamQual`) is null
   when the catalog copy does not hold it, never false or 0.
+- A field copied from a catalog keeps that catalog's column name,
+  camelCased, its uncertainty suffix included, so it can be looked up in
+  the catalog's own documentation: SExtractor's `MAGERR_AUTO` is
+  `magErrAuto`, NED-LVS's `z_unc` is `zUnc`, Gaia's `parallax_error` is
+  `parallaxErr`. A field RAPID measures itself uses Rubin's `Err` suffix
+  (`psfFluxErr`)
+  ({ref}`ruling <decision-schema-00-10>`).
 - Each cutout is a FITS file as fpack writes it: an empty primary HDU
   and the image as a RICE tile-compressed extension (HDU 1), lossy, its
   pixels quantized to a quarter of the background noise;
@@ -235,7 +242,7 @@ Individual source detection on a difference image.
 | `field` | int | yes | Roman field identifier |
 | `hp6` | int | yes | HEALPix index at nside=64 (order 6) |
 | `hp9` | int | yes | HEALPix index at nside=512 (order 9) |
-| `pid` | long | yes | Processing ID for difference image |
+| `diffImageId` | long | yes | Processing ID for difference image |
 | `observationId` | string, nullable | yes | Roman observation ID; unique per Roman exposure |
 | `program` | int, nullable | yes | Roman program number (negative for simulations) |
 | `plan` | int, nullable | yes | Roman execution plan number |
@@ -370,7 +377,7 @@ Known solar system object predicted near the triggering source.
 | `dec` | double | yes | Predicted declination of the object at midpointMjd; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the object, East of North [deg] |
-| `predVMag` | float, nullable | yes | Predicted V-band magnitude from MPC H/G (null=no catalogued H) [mag] |
+| `magV` | float, nullable | yes | Predicted V-band magnitude from MPC H/G (null=no catalogued H) [mag] |
 
 ### The `refMatch` record
 
@@ -387,7 +394,7 @@ Reference-image catalog source near the triggering source.
 | `flags` | int | yes | SExtractor extraction FLAGS bitmask of the reference source |
 | `magAuto` | float, nullable | yes | SExtractor MAG_AUTO, Kron-like aperture magnitude [mag] |
 | `magErrAuto` | float, nullable | yes | Uncertainty in magAuto [mag] |
-| `elong` | float, nullable | yes | SExtractor ELONGATION (major/minor axis ratio) |
+| `elongation` | float, nullable | yes | SExtractor ELONGATION (major/minor axis ratio) |
 | `fwhm` | float, nullable | yes | FWHM assuming a Gaussian core (FWHM_IMAGE) [arcsec] |
 | `halfLightRadius` | float, nullable | yes | Radius enclosing half of the source flux [arcsec] |
 | `kronRadius` | float, nullable | yes | SExtractor KRON_RADIUS, Kron aperture scale factor |
@@ -454,17 +461,17 @@ Gaia DR3 source near the triggering source, at its epoch.
 | `dec` | double | yes | Declination of the source at the triggering source's epoch; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position, at its epoch [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the Gaia source, East of North [deg] |
-| `pmRA` | float, nullable | yes | Proper motion in right ascension, pmra*cos(dec) [mas/yr] |
+| `pmRa` | float, nullable | yes | Proper motion in right ascension, pmra*cos(dec) [mas/yr] |
 | `pmDec` | float, nullable | yes | Proper motion in declination [mas/yr] |
 | `parallax` | float, nullable | yes | Parallax [mas] |
-| `parallaxUnc` | float, nullable | yes | Uncertainty in parallax [mas] |
+| `parallaxErr` | float, nullable | yes | Uncertainty in parallax [mas] |
 | `ruwe` | float, nullable | yes | Renormalized unit weight error of the astrometric fit |
 | `magG` | float, nullable | yes | Mean G magnitude, Vega [mag] |
 | `magBP` | float, nullable | yes | Mean integrated BP magnitude, Vega [mag] |
 | `magRP` | float, nullable | yes | Mean integrated RP magnitude, Vega [mag] |
 | `bpRp` | float, nullable | yes | BP - RP colour [mag] |
 | `fluxOverErrG` | float, nullable | yes | Mean G flux divided by its error |
-| `variable` | boolean, nullable | yes | Gaia phot_variable_flag is VARIABLE (false=constant / not analyzed) |
+| `photVariableFlag` | boolean, nullable | yes | Gaia phot_variable_flag is VARIABLE (false=any other value: not analyzed, or not variable) |
 | `nonSingleStar` | int, nullable | yes | Gaia non_single_star binary flags (1=astrometric, 2=spectroscopic, 4=eclipsing) |
 | `inQsoCandidates` | boolean, nullable | yes | Source is in Gaia's quasar-candidates table |
 | `inGalaxyCandidates` | boolean, nullable | yes | Source is in Gaia's galaxy-candidates table |
