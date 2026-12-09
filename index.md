@@ -1,30 +1,32 @@
 # RAPID
 
-RAPID (Roman Alerts Promptly from Image Differencing) is a NASA-funded
+Roman Alerts Promptly from Image Differencing (RAPID) is a NASA-funded
 Project Infrastructure Team for the Nancy Grace Roman Space Telescope,
-based at Caltech/IPAC. RAPID is built to deliver image differencing of
-every new calibrated Roman image, a public alert stream of transient and variable
-candidates carrying alert-driven forced-photometry histories, and
-public source catalogs.
+based at Caltech/IPAC. For every part of the sky that Roman images more than once, RAPID will deliver:
 
-Roman's mission requirements include supernova cosmology and
-microlensing, but not other time-domain astronomy. RAPID fills that
-gap, extracting broader transient and variability science from surveys
-built for other purposes. Its mandate is to support time-domain
-science, not produce official science results. Its outputs are public,
-for the entire time-domain astronomy community.
+**Prompt products** (available as made via Roman Research Nexus and AWS s3):
+- Reference and difference image
+- Souce catalogs from both the reference anddifference images
+- Alert packets and a kafka alert stream incl.source light curve history, catalog crossmatching, and reference, science, and differenceimage cut outs
 
-RAPID project infrastructure team acknowledges NASA support under award
-80NSSC24M0020 (program NNH22ZDA001N-ROMAN).
 
-The System section has the processing of a Roman image on its way to
-an alert, the Reference section the pipeline's outputs, and the Project
-section the team.
+**Archived products** (periodically delivered to the Mikulski Archive for Space Telescopes):
+- Reference products
+- Difference products
+- Alert products
+- Source-matched light curves
+- Forced-photometry service
+
+
 
 ```{toctree}
 :hidden:
 
+quickstart
 system/index
 reference/index
 project/index
 ```
+
+*RAPID project infrastructure team acknowledges NASA support under award
+80NSSC24M0020 (program NNH22ZDA001N-ROMAN).*
