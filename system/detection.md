@@ -36,7 +36,7 @@ alerts. The following are computed for each detection:
   and, for the detections that are fitted, the DAOFIND sharpness and two
   roundness statistics.
 - **Photometry**: an aperture flux and a PSF-fit flux (see
-  [below](#photometry-of-a-detection)).
+  [below](#source-photometry)).
 - **Real/bogus score** (see [below](#the-realbogus-score)).
 
 A detection is kept if all of the following conditions are met:

@@ -17,7 +17,7 @@ backward-incompatible ways.
 
 ## What Raises an Alert
 
-An alert is produced for every detection (positive and negative) that passes the [photometry filters](detections.md#detections), has no SourceExtractor flags, and does not have any [fatal InfoBits](../reference.quality.md).
+An alert is produced for every detection (positive and negative) that passes the [photometry filters](detection.md#detection), has no SourceExtractor flags, and does not have any [fatal InfoBits](../reference/quality.md).
 Alerts are limited to the top 2000 signal-to-noise sources.
 A detection that matches more than one object is assigned to the object
 which was detected first.
