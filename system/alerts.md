@@ -1,6 +1,6 @@
 # The alerts stage and the alert packet
 
-**Status: retired** (the stage); the alert packet section is current, read from `rebuild` at `ce36bb4a` (2026-11-30)
+**Status: retired** (the stage); the alert packet section is current, read from the registry on 2026-12-08
 
 The module this page describes was retired from the `rebuild` branch with
 the run model. The [foundation](foundation) page states what replaced it;
@@ -8,20 +8,23 @@ this page stays as the record of the port until the replacement's own page
 supersedes it. Its first section, the alert packet, describes what the
 `packet` stage that replaced it writes today.
 
-## The alert packet, schema 00.09
+## The alert packet, schema 00.10
 
-Each alert is one Avro record of the schema `rapid.v00_09`, version
-`00.09`. The schema files are
-`rapid_alert_packet/schema/00/09/rapid.v00_09.<record>.avsc` in the
+Each alert is one Avro record of the schema `rapid.v00_10`, version
+`00.10`. The schema files are
+`rapid_alert_packet/schema/00/10/rapid.v00_10.<record>.avsc` in the
 pipeline repository, nine records in all, and they are written from one
 source, `rapidpipe/science/alerts/param_registry.py`. The tables below
-are generated from that registry at commit `ce36bb4a`, where
-`gen_schema --check` finds the files and the registry identical; the two
-`diaSourceId` rows are from rapid pull request 665, and the three cutout
-rows are 00.09's, the only fields it changes from 00.08
-({ref}`compressed cutouts <decision-compressed-cutouts>`). Each
+are generated from that registry as of 2026-12-08 (the descriptions
+shortened from Ben's review of 00.08), where `gen_schema --check` finds
+the files and the registry identical. 00.09, which changed only the
+three cutout fields from 00.08 in type
+({ref}`compressed cutouts <decision-compressed-cutouts>`), was sent to
+the topic from 2026-12-05 and stays as it was; every change from Ben's
+review is in 00.10 ({ref}`ruling <decision-schema-00-10>`). Each
 field's meaning is the schema's own `doc` string, with its unit in
-square brackets.
+square brackets; the detail a short doc string leaves out is in the list
+below and in comments beside each declaration in the registry.
 
 The `packet` stage writes one Avro object container per difference
 image, deflate at level 6, with one record in each block. The triggers
@@ -62,34 +65,98 @@ Where the code says more than the doc string, or says something else:
   past its width rather than wrap it. The packet index's `sid` column
   stays the bare `xsid`, beside its `source_job`.
   `diaObjectId` is the object's `xaid`, which the database keys together
-  with the object's dataset, field and founding job.
-- `pid` is the identifier of the difference image the source was found
-  on (the `diffimages` row), not of the science image.
+  with the object's dataset, field and founding job; it is in the
+  `diaObject` record alone, as every detection's would be the same.
+  No record carries the dataset in 00.10, until later restructures of
+  the schema settle where it belongs; `expId` and `diffImageId` are
+  unique within a dataset.
 - `nDiaSources` counts the object's detections up to and including the
   trigger. The doc string's "over the whole history" is the older
-  wording, kept with the schema files.
+  wording, kept with the schema files. `firstDiaSourceMjd` and
+  `lastDiaSourceMjd` are the earliest and latest `midpointMjd` over the
+  same detections, so the first is the object's real first detection
+  even when it is older than `prvDiaSources` reaches
+  ({ref}`ruling <decision-real-first-detection>`).
+- Every time in a packet is the exposure's midpoint, `midpointMjd`'s
+  definition: the L2 row's stored mid-time, else its start plus half its
+  exposure time. That holds for the per-band slopes,
+  `firstRefMjd` and `lastRefMjd` (each reference frame's), the epoch the
+  Gaia positions are propagated to, and the time the solar-system
+  predictions are made for. `timeProcessedMjd`, the one time that is
+  not an exposure's, is the same in the alert and its `diaSource`.
 - `prvDiaSources` holds the object's other detections within
   `[packet] prv_window_days` before the trigger; `prvDiaForcedSources`
   holds forced photometry at the object's founding position on every
   difference image of the last `[packet] forced_window_days` whose
   footprint holds it.
-- `apFlux`, `apFluxErr` in `diaSource` and `scienceFlux`,
-  `scienceFluxErr` in `diaForcedSource` are filled although their doc
-  strings still say "(stub)": the aperture flux is SExtractor's 3 pixel
-  aperture, and the science flux is forced PSF photometry on the
-  background-subtracted science image. The `ssMatch` record's own doc
-  says "(stub)" as well; its fields are filled when the solar-system
-  match runs (`[packet] ss_match`, on in the shipped settings).
+- A negative source (`isNegative` true) is measured on the negated
+  difference image and stored with a positive flux; its `psfFlux`,
+  `apFlux` and `snr` are sent negative, as forced photometry's `psfFlux`
+  is, and the errors stay positive
+  ({ref}`ruling <decision-signed-diasource-flux>`). `apFlux` is
+  SExtractor's 3 pixel aperture, with no aperture correction;
+  `scienceFlux` in `diaForcedSource` is forced PSF photometry on the
+  background-subtracted science image.
+- Each match list holds at most 3 entries (`[packet] <catalog>_max_matches`),
+  nearest first, within a radius set per run; as shipped 7.04 arcsec
+  for `ssMatches` (the cutout's inscribed circle), 5 arcsec for
+  `refStarMatches` and `refGalaxyMatches` (split at `classStar` 0.5),
+  10 arcsec for `nedMatches`, 30 arcsec for `lvsMatches` and 1 arcsec for
+  `gaiaMatches`, whose catalog positions are propagated by proper
+  motion to the trigger's midpoint. A list is null when its match did not
+  run (switched off, or the catalog unavailable) and empty when nothing
+  lies within the radius; a full list may mean a crowded neighborhood.
+  `nedMatches` is not restricted to host galaxies as shipped
+  (`[packet] ned_host_selection` false): at this depth an unrestricted NED
+  match is about 98% non-galaxy, so cut on each match's `type`, and on
+  `zFlag` starting with `S` for a secure redshift. `lvsMatches` joins to
+  `nedMatches` by `prefName`. Gaia reaches G ~ 21, so most detections
+  match nothing, and in the bulge the chance-coincidence rate at 1 arcsec
+  is about 0.3 per detection: cut on `sep`. `isSSCandidate` is true when
+  a known object is predicted within 0.5 arcsec. A Gaia or NED-LVS flag
+  (`photVariableFlag`, `nonSingleStar`, `inQsoCandidates`, `inGalaxyCandidates`,
+  `duplicatedSource`, `ipdFracMultiPeak`, `zQual`, `diamQual`) is null
+  when the catalog copy does not hold it, never false or 0.
+- A field copied from a catalog keeps that catalog's column name,
+  camelCased, its uncertainty suffix included, so it can be looked up in
+  the catalog's own documentation: SExtractor's `MAGERR_AUTO` is
+  `magErrAuto`, NED-LVS's `z_unc` is `zUnc`, Gaia's `parallax_error` is
+  `parallaxErr`. A field RAPID measures itself uses Rubin's `Err` suffix
+  (`psfFluxErr`)
+  ({ref}`ruling <decision-schema-00-10>`).
+- Each cutout is a FITS file as fpack writes it: an empty primary HDU
+  and the image as a RICE tile-compressed extension (HDU 1), lossy, its
+  pixels quantized to a quarter of the background noise;
+  `rapid_alert_packet.read_cutout` reads one. Its pixels are not nJy:
+  HDU 1's `BUNIT` gives their unit, copied from the parent image, or
+  `DN/s` when the parent's header has none (all three parents are in
+  DN/s: the science image is divided by its exposure time, the reference
+  is gain-matched onto it, and the difference is their subtraction).
 - A source triggers a packet when its SExtractor `FLAGS` are 0, of
   either sign, and at most `[packet] max_alerts` (2,000) packets are made
   per source set, the highest absolute S/N first. `psfFitFlags` is the
-  separate Photutils PSF fit's flag mask on that source, 0 when the
-  fit gave no flux, so it, `centroid_flag` and `psfFlux_flag` can be
-  set on a packet. A source with no finite fit flux or S/N carries its
-  3 pixel aperture flux in `psfFlux` and `psfFluxErr`. RAPID's
-  bright-footprint bit, `1 << 14`, is never set on these sources.
+  separate Photutils PSF fit's flag mask on that source, so it can be
+  set on a packet; its bits are photutils 3.1's, including 4096 (the
+  fitted position outside the fit box, new in 3.1.0). `psfFlux` is only
+  ever the PSF fit's: a source with no finite fit flux or S/N sends
+  `psfFlux`, `psfFluxErr`, `snr` and `psfFitFlags` null, its 3 pixel
+  aperture flux staying in `apFlux`, and the `[packet] max_alerts` cut
+  ranks it by its aperture S/N. RAPID's bright-footprint bit, `1 << 14`,
+  is never set on these sources.
 - `psfCfit` is the fit's `cfit` value; the code gives it no meaning
   beyond the doc string's "PSF-fit chi parameter".
+- A `diaForcedSource`'s `psfFitFlags` is the forced fits' photutils mask,
+  the difference and science fits combined, with 65536 set when a fit
+  returned a non-finite flux or uncertainty. `pipelineVersion` is the
+  first 8 hex of the commit the image was built from
+  (`RAPID_SOURCE_REVISION`), else of the run's recorded revision, so it
+  is never null. `band` is the Roman filter name (`F146`; the `filters`
+  table and the packet index keep RAPID's `W146`). A `diaSource`'s
+  `programCategory` is the `surveys` table's `category` for its
+  exposure's program, as `survey` is its `program_title`: the L2 file's
+  `meta program category` (CCS, GAS, GI, CAL, COM, ENG, ...), and SIM
+  for the simulations' negative programs
+  ({ref}`ruling <decision-alert-provenance-fields>`).
 
 ### The `alert` record
 
@@ -97,24 +164,25 @@ Top-level alert record.
 
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
-| `schemaVersion` | string, nullable | yes | Version of the alert schema used to serialize this packet |
-| `pipelineVersion` | string, nullable | no, always null | Version of the RAPID pipeline that produced this alert (stub) |
-| `diaSourceId` | long | yes | Identifier for the triggering diaSource: the source set's job and the source's id within the set packed as job * 2^24 + xsid; decode with job = id >> 24, xsid = id & (2^24 - 1) |
+| `schemaVersion` | string | yes | Version of the alert schema used to serialize this packet |
+| `pipelineVersion` | string | yes | Commit of the RAPID pipeline that produced this alert |
+| `timeProcessedMjd` | double | yes | Time the alert was assembled (UTC scale) [MJD] |
+| `diaSourceId` | long | yes | Identifier of the triggering diaSource |
 | `diaSource` | diaSource | yes | Triggering source detection |
-| `prvDiaSources` | array of diaSource, nullable | yes | Previous detections of the same object |
-| `diaObject` | diaObject, nullable | yes | Summary object record |
+| `prvDiaSources` | array of diaSource | yes | Previous detections of the same object |
+| `diaObject` | diaObject | yes | Summary object record |
 | `prvDiaForcedSources` | array of diaForcedSource, nullable | yes | Forced photometry history at the object position |
-| `ssMatches` | array of ssMatch, nullable | when the solar-system match runs | Nearest known solar system objects (max 3) within the cutout radius (SS_MATCH_RADIUS_ARCSEC, ~7 arcsec) of the triggering source; null if association was not run, empty if none found |
-| `refStarMatches` | array of refMatch, nullable | yes | Nearest star-classified reference-catalog sources (max 3, nearest first) within REF_MATCH_RADIUS_ARCSEC of the triggering source; null if matching was not run (catalog unavailable), empty if none within the radius; a full array (3) means the neighborhood may extend beyond what is reported (crowding) |
-| `refGalaxyMatches` | array of refMatch, nullable | yes | Nearest galaxy-classified reference-catalog sources (max 3, nearest first) within REF_MATCH_RADIUS_ARCSEC of the triggering source; null/empty semantics as refStarMatches |
-| `nedMatches` | array of nedMatch, nullable | yes | Nearest NED candidate host galaxies (max 3, nearest first) within NED_MATCH_RADIUS_ARCSEC of the triggering source; null if matching was not run (disabled, or NED unavailable/unreachable), empty if none within the radius; a full array (3) means the neighborhood may extend beyond what is reported. Restricted to host candidates by providers.select_host_candidates; an unrestricted NED match is ~98% non-galaxy at this depth |
-| `lvsMatches` | array of lvsMatch, nullable | yes | Nearest NED-LVS galaxies (max 3, nearest first) within LVS_MATCH_RADIUS_ARCSEC (30 arcsec) of the triggering source; NED's vetted local-volume sample (D < 1000 Mpc) with distances, angular diameters, photometry, SFR and stellar mass; null if matching was not run (disabled, or the table unavailable), empty if none within the radius; a full array (3) means the neighborhood may extend beyond what is reported. Joins to nedMatches by prefName |
-| `gaiaMatches` | array of gaiaMatch, nullable | yes | Nearest Gaia DR3 sources (max 3, nearest first) within GAIA_MATCH_RADIUS_ARCSEC (1 arcsec) of the triggering source, with catalog positions propagated by proper motion to its epoch; a known-star veto and variable/non-single-star tag (Gaia reaches G ~ 21, so most detections match nothing); null if matching was not run (disabled, or the copy unavailable), empty if none within the radius. In the bulge the chance-coincidence rate at 1 arcsec is ~0.3 per detection: cut on sep |
-| `cutoutDifference` | bytes, nullable | yes | RICE-compressed FITS cutout of difference image: an empty primary HDU and the image as a tile-compressed extension (HDU 1), as fpack writes; lossy, pixels quantized to a quarter of the background noise |
-| `cutoutScience` | bytes, nullable | yes | RICE-compressed FITS cutout of science image: an empty primary HDU and the image as a tile-compressed extension (HDU 1), as fpack writes; lossy, pixels quantized to a quarter of the background noise |
-| `cutoutReference` | bytes, nullable | yes | RICE-compressed FITS cutout of reference image: an empty primary HDU and the image as a tile-compressed extension (HDU 1), as fpack writes; lossy, pixels quantized to a quarter of the background noise |
-| `observation_reason` | string, nullable | no, always null | Reason for observation (e.g. survey, ToO) |
-| `target_name` | string, nullable | no, always null | Target name if targeted observation |
+| `ssMatches` | array of ssMatch, nullable | when the solar-system match runs | Nearest known solar system objects (null=not run) |
+| `refStarMatches` | array of refMatch, nullable | yes | Nearest reference-image sources classified as stars (null=not run) |
+| `refGalaxyMatches` | array of refMatch, nullable | yes | Nearest reference-image sources classified as galaxies (null=not run) |
+| `nedMatches` | array of nedMatch, nullable | yes | Nearest NED objects (null=not run) |
+| `lvsMatches` | array of lvsMatch, nullable | yes | Nearest NED Local Volume Sample galaxies (null=not run) |
+| `gaiaMatches` | array of gaiaMatch, nullable | yes | Nearest Gaia DR3 sources, proper-motion corrected (null=not run) |
+| `cutoutDifference` | bytes, nullable | yes | FITS cutout of difference image: HDU 1, RICE tile-compressed, lossy; pixel unit is its BUNIT |
+| `cutoutScience` | bytes, nullable | yes | FITS cutout of science image: HDU 1, RICE tile-compressed, lossy; pixel unit is its BUNIT |
+| `cutoutReference` | bytes, nullable | yes | FITS cutout of reference image: HDU 1, RICE tile-compressed, lossy; pixel unit is its BUNIT |
+
+Declared but not in the schema: `observationReason`, `targetName`.
 
 ### The `diaSource` record
 
@@ -122,84 +190,74 @@ Individual source detection on a difference image.
 
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
-| `diaSourceId` | long | yes | Unique identifier for this source detection: the source set's job and the source's id within the set packed as job * 2^24 + xsid; decode with job = id >> 24, xsid = id & (2^24 - 1) |
-| `expId` | long | yes | RAPID-assigned exposure identifier (pipeline database serial, not a Roman SOC identifier; see observation_id) |
+| `diaSourceId` | long | yes | Unique identifier for this source detection |
+| `expId` | long | yes | RAPID pipeline exposure identifier |
 | `detector` | int | yes | Detector (SCA) number |
-| `diaObjectId` | long | yes | Associated diaObject identifier |
-| `midpointMjd` | double | yes | Effective mid-observation time: the exposure start plus half the exposure time (UTC scale) [MJD] |
+| `midpointMjd` | double | yes | Mid-observation time of the exposure (UTC scale) [MJD] |
 | `timeProcessedMjd` | double, nullable | yes | Time alert was processed (UTC scale) [MJD] |
 | `exposureTime` | float, nullable | yes | Exposure time [s] |
 | `ra` | double | yes | Right ascension; ICRS [deg] |
 | `dec` | double | yes | Declination; ICRS [deg] |
 | `x` | float | yes | x-pixel position on detector [pixels] |
 | `y` | float | yes | y-pixel position on detector [pixels] |
-| `xErr` | float, nullable | no, always null | Uncertainty in x [pixels] |
-| `yErr` | float, nullable | no, always null | Uncertainty in y [pixels] |
-| `raErr` | float, nullable | no, always null | Uncertainty in ra [deg] |
-| `decErr` | float, nullable | no, always null | Uncertainty in dec [deg] |
-| `band` | string, nullable | yes | Filter band name (F062, F087, F106, F129, F146, F158, F184, F213) |
-| `psfFlux` | float, nullable | yes | Flux from PSF-fit on difference image [nJy] |
+| `xErr` | float, nullable | yes | 1-sigma uncertainty in x [pixels] |
+| `yErr` | float, nullable | yes | 1-sigma uncertainty in y [pixels] |
+| `raErr` | float, nullable | yes | 1-sigma angular uncertainty in right ascension [deg] |
+| `decErr` | float, nullable | yes | 1-sigma angular uncertainty in dec [deg] |
+| `band` | string | yes | Filter band name |
+| `psfFlux` | float, nullable | yes | Flux from PSF-fit on difference image, signed sci-ref (negative when isNegative) [nJy] |
 | `psfFluxErr` | float, nullable | yes | Uncertainty in psfFlux [nJy] |
-| `snr` | float, nullable | yes | Signal-to-noise ratio (psfFlux / psfFluxErr) |
-| `isNegative` | boolean | yes | true if source is from negative (ref minus sci) subtraction |
-| `apFlux` | float, nullable | yes | Aperture flux on difference image (stub) [nJy] |
-| `apFluxErr` | float, nullable | yes | Uncertainty in apFlux (stub) [nJy] |
-| `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on: the magnitude of 1 DN/s [mag] |
-| `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the source position, a factor in the fluxes; null when the image has no map |
+| `snr` | float, nullable | yes | Signal-to-noise ratio (psfFlux / psfFluxErr), signed as psfFlux |
+| `isNegative` | boolean | yes | Source is from negative subtraction (ref-sci) |
+| `apFlux` | float, nullable | yes | Aperture flux on difference image, signed as psfFlux [nJy] |
+| `apFluxErr` | float, nullable | yes | Uncertainty in apFlux [nJy] |
+| `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on [mag] |
+| `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the source position (null=no map) |
 | `scienceFlux` | float, nullable | no, always null | Forced PSF flux on science image (stub) [nJy] |
 | `scienceFluxErr` | float, nullable | no, always null | Uncertainty in scienceFlux (stub) [nJy] |
 | `refFlux` | float, nullable | no, always null | Forced PSF flux on reference image (stub) [nJy] |
-| `refFluxErr` | float, nullable | no, always null | Uncertainty in reference Flux (stub) [nJy] |
-| `diffimglimmag` | float, nullable | no, always null | Expected 5-sigma limiting magnitude of difference image (stub) [mag] |
-| `psfQfit` | float, nullable | no, always null | PSF-fit quality parameter |
+| `refFluxErr` | float, nullable | no, always null | Uncertainty in refFlux (stub) [nJy] |
+| `diffimglimmag` | float, nullable | no, always null | Estimated 5-sigma limiting magnitude of difference image (stub) [mag] |
+| `psfQfit` | float, nullable | no, always null | PSF-fit quality parameter (stub) |
 | `psfCfit` | float, nullable | yes | PSF-fit chi parameter |
 | `psfRChi2` | float, nullable | yes | Reduced chi-square of PSF fit |
 | `psfNdata` | int, nullable | yes | Number of pixels used in PSF fit |
-| `sharpness` | float, nullable | yes | DAOFIND sharpness: the central pixel's excess over its neighbors, over the smoothed peak; high for a cosmic ray, low for an extended source |
-| `roundness1` | float, nullable | yes | DAOFIND roundness from the source's symmetry about its center (SROUND); 0 is round |
-| `roundness2` | float, nullable | yes | DAOFIND roundness: the difference of the Gaussian fit heights along x and y over their mean (GROUND); 0 is round |
-| `elongation` | float, nullable | yes | Ratio of the source's windowed long to short width (AWIN_IMAGE / BWIN_IMAGE); 1 is round |
-| `peak` | float, nullable | no, always null | Peak pixel value in source stamp [DN] |
+| `sharpness` | float, nullable | yes | DAOFIND sharpness |
+| `roundness1` | float, nullable | yes | DAOFIND symmetry roundness (0=round) |
+| `roundness2` | float, nullable | yes | DAOFIND Gaussian-fit roundness (0=round) |
+| `elongation` | float, nullable | yes | Ratio of the source's windowed A-axis to B-axis (1=round) |
+| `peak` | float, nullable | no, always null | Peak pixel value in source stamp (stub) [DN] |
 | `extendedness` | float, nullable | no, always null | Probability of being extended (stub) |
-| `reliability` | float, nullable | yes | Real/bogus score from the RuBR-AT classifier, 0 (bogus) to 1 (real); null when the detection was not scored |
-| `reliabilityThreshold` | float, nullable | yes | Score at or above which the classifier calls a detection real |
+| `reliability` | float, nullable | yes | Real/bogus score (0=bogus, 1=real, null=unscored) |
+| `reliabilityThreshold` | float, nullable | yes | Score at or above which a classification is real |
 | `reliabilityVersion` | string, nullable | yes | Identifier of the real/bogus model that produced the score |
-| `ixx` | float, nullable | no, always null | Adaptive second moment Ixx (stub) [arcsec^2] |
-| `iyy` | float, nullable | no, always null | Adaptive second moment Iyy (stub) [arcsec^2] |
-| `ixy` | float, nullable | no, always null | Adaptive second moment Ixy (stub) [arcsec^2] |
-| `ixxErr` | float, nullable | no, always null | Uncertainty in ixx (stub) [arcsec^2] |
-| `iyyErr` | float, nullable | no, always null | Uncertainty in iyy (stub) [arcsec^2] |
-| `ixyErr` | float, nullable | no, always null | Uncertainty in ixy (stub) [arcsec^2] |
-| `elong` | float, nullable | no, always null | Elongation of source: ratio of major to minor axis (stub) |
-| `psfFitFlags` | long | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags; bit definitions follow the photutils version used by the pipeline |
-| `pixelFlags_saturated` | boolean, nullable | no, always null | Source has saturated pixels (stub) |
-| `pixelFlags_bad` | boolean, nullable | no, always null | Source has bad pixels (stub) |
-| `pixelFlags_edge` | boolean, nullable | no, always null | Source is near detector edge (stub) |
-| `pixelFlags_cr` | boolean, nullable | no, always null | Source has cosmic ray pixels (stub) |
-| `centroid_flag` | boolean, nullable | yes | Centroid measurement failed (position outside image, at a fit bound, or non-finite) |
-| `apFlux_flag` | boolean, nullable | no, always null | Aperture flux measurement failed (stub) |
-| `psfFlux_flag` | boolean, nullable | yes | PSF flux measurement failed (non-positive or non-finite flux, non-convergence, or missing covariance) |
-| `scienceFlux_flag` | boolean, nullable | no, always null | Science flux measurement failed (stub) |
-| `refFlux_flag` | boolean, nullable | no, always null | Reference flux measurement failed (stub) |
-| `isSSCandidate` | boolean, nullable | yes | Suspected solar system object: a known SS object is predicted within SS_CANDIDATE_SEP_ARCSEC of this source (see ssMatches); null if association was not run for this detection |
-| `firstRefMjd` | double, nullable | yes | Start MJD of the earliest exposure, among those coadded into the reference image this detection was made against, whose footprint holds this position; null if none does (UTC scale) [MJD] |
-| `lastRefMjd` | double, nullable | yes | Start MJD of the latest exposure, among those coadded into the reference image this detection was made against, whose footprint holds this position; null if none does (UTC scale) [MJD] |
-| `refMayContainObject` | boolean, nullable | no, always null | true if the object was first detected at or before lastRefMjd, so its light may be in the template; a date comparison, not a measurement (stub) |
+| `ixx` | float, nullable | yes | Windowed second moment along the detector's x axis [pixel^2] |
+| `iyy` | float, nullable | yes | Windowed second moment along the detector's y axis [pixel^2] |
+| `ixy` | float, nullable | yes | Windowed cross moment in the detector's x and y [pixel^2] |
+| `ixxErr` | float, nullable | no, always null | Uncertainty in ixx (stub) [pixel^2] |
+| `iyyErr` | float, nullable | no, always null | Uncertainty in iyy (stub) [pixel^2] |
+| `ixyErr` | float, nullable | no, always null | Uncertainty in ixy (stub) [pixel^2] |
+| `psfFitFlags` | long, nullable | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags (null=no PSF fit, 0=none): 1 partial fit region, 2 position outside image, 4 non-positive flux on the image fitted, 8 possible non-convergence, 16 no covariance, 32 position near a bound, 64 no overlap with data, 128 fully masked, 256 too few pixels, 512 non-finite position, 1024 non-finite flux, 2048 non-finite local background, 4096 position outside the fit box, 16384 inside a bright reference source's footprint (RAPID's bit). psfFlux is unreliable with any of 4, 8, 16, 1024 |
+| `isSSCandidate` | boolean, nullable | yes | Known solar system object predicted within 0.5 arcsec (null=not run) |
+| `firstRefMjd` | double, nullable | yes | Midpoint MJD of the earliest reference-image exposure covering this position (UTC scale) [MJD] |
+| `lastRefMjd` | double, nullable | yes | Midpoint MJD of the latest reference-image exposure covering this position (UTC scale) [MJD] |
+| `refMayContainObject` | boolean, nullable | no, always null | Object's light may be in the reference image based on detection dates (stub) |
 | `field` | int | yes | Roman field identifier |
 | `hp6` | int | yes | HEALPix index at nside=64 (order 6) |
 | `hp9` | int | yes | HEALPix index at nside=512 (order 9) |
-| `pid` | long | yes | Processing ID for science image |
-| `observation_id` | string, nullable | yes | Roman observation ID: concatenated observation hierarchy including the exposure counter; uniquely identifies the Roman exposure |
+| `diffImageId` | long | yes | Processing ID for difference image |
+| `observationId` | string, nullable | yes | Roman observation ID; unique per Roman exposure |
 | `program` | int, nullable | yes | Roman program number (negative for simulations) |
 | `plan` | int, nullable | yes | Roman execution plan number |
 | `pass` | int, nullable | yes | Roman pass number |
 | `segment` | int, nullable | yes | Roman segment number |
 | `observation` | int, nullable | yes | Roman observation number within the segment |
-| `visit` | int, nullable | yes | Roman visit number; a visit groups multiple exposures, so this is NOT a per-image identifier; use expId or observation_id for that |
+| `visit` | int, nullable | yes | Roman visit number |
 | `exposure` | int, nullable | yes | Roman exposure counter within the visit |
-| `survey` | string, nullable | yes | Survey title of the program (null when the program is not yet in the Surveys table) |
+| `survey` | string, nullable | yes | Survey title of the program (null=program not associated) |
+| `programCategory` | string, nullable | yes | Category of the program, e.g. CCS=core community survey, COM=commissioning (null=program not associated) |
 
-Declared but not in the schema: `ssObjectId`, `timeWithdrawnMjd`, `trailFlux`, `trailFluxErr`, `trailLength`, `trailAngle`, `dipoleMeanFlux`, `dipoleFluxErr`, `dipoleLength`, `dipoleAngle`.
+Declared but not in the schema: `dataset`, `ssObjectId`, `timeWithdrawnMjd`, `trailFlux`, `trailFluxErr`, `trailLength`, `trailAngle`, `dipoleMeanFlux`, `dipoleFluxErr`, `dipoleLength`, `dipoleAngle`, `pixelFlagsSaturated`, `pixelFlagsBad`, `pixelFlagsEdge`, `pixelFlagsCr`, `apFluxFlag`, `scienceFluxFlag`, `refFluxFlag`.
 
 ### The `diaForcedSource` record
 
@@ -208,22 +266,22 @@ Forced photometry measurement at a diaObject position.
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
 | `diaForcedSourceId` | long | yes | Unique identifier for this forced source measurement |
-| `diaObjectId` | long | yes | Associated diaObject identifier |
-| `expId` | long | yes | RAPID-assigned exposure identifier |
+| `expId` | long | yes | RAPID pipeline exposure identifier |
 | `detector` | int | yes | Detector (SCA) number |
 | `ra` | double | yes | Right ascension of forced measurement position; ICRS [deg] |
 | `dec` | double | yes | Declination of forced measurement position; ICRS [deg] |
-| `band` | string, nullable | yes | Filter band name |
+| `band` | string | yes | Filter band name |
 | `psfFlux` | float, nullable | yes | Forced PSF flux on difference image [nJy] |
 | `psfFluxErr` | float, nullable | yes | Uncertainty in psfFlux [nJy] |
-| `scienceFlux` | float, nullable | yes | Forced PSF flux on science image (stub) [nJy] |
-| `scienceFluxErr` | float, nullable | yes | Uncertainty in scienceFlux (stub) [nJy] |
-| `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on: the magnitude of 1 DN/s [mag] |
-| `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the measured position, a factor in the fluxes; null when the image has no map |
-| `midpointMjd` | double | yes | Effective mid-observation time: the exposure start plus half the exposure time (UTC scale) [MJD] |
+| `scienceFlux` | float, nullable | yes | Forced PSF flux on science image [nJy] |
+| `scienceFluxErr` | float, nullable | yes | Uncertainty in scienceFlux [nJy] |
+| `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on [mag] |
+| `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the measured position (null=no map) |
+| `psfFitFlags` | long | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags, the difference and science fits combined (bits as diaSource.psfFitFlags; 65536=non-finite fit) |
+| `midpointMjd` | double | yes | Mid-observation time of the measured exposure (UTC scale) [MJD] |
 | `timeProcessedMjd` | double | yes | Time measurement was processed (UTC scale) [MJD] |
 
-Declared but not in the schema: `timeWithdrawnMjd`.
+Declared but not in the schema: `dataset`, `timeWithdrawnMjd`.
 
 ### The `diaObject` record
 
@@ -232,17 +290,16 @@ Astronomical object derived from DIASources.
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
 | `diaObjectId` | long | yes | Unique identifier for this object |
-| `ra0` | double | yes | First measured right ascension of object centroid; ICRS [deg] |
-| `dec0` | double | yes | First measured declination of object centroid; ICRS [deg] |
-| `meanRa` | double, nullable | yes | Mean right ascension of object centroid; ICRS [deg] |
-| `meanDec` | double, nullable | yes | Mean declination of object centroid; ICRS [deg] |
-| `raSigma` | float, nullable | yes | Standard deviation of associated right ascensions [deg] |
-| `decSigma` | float, nullable | yes | Standard deviation of associated declinations [deg] |
-| `nDiaSources` | int | yes | Total number of associated DIASources, over the whole history |
-| `nDiaCoverage` | int, nullable | yes | Number of L2 images whose footprint held the object position, over the whole history |
-| `firstDiaSourceMjd` | double, nullable | yes | MJD of earliest associated diaSource (UTC scale) [MJD] |
+| `ra0` | double | yes | Right ascension of the object's first associated detection; ICRS [deg] |
+| `dec0` | double | yes | Declination of the object's first associated detection; ICRS [deg] |
+| `ra` | double | yes | Mean right ascension of object centroid; ICRS [deg] |
+| `dec` | double | yes | Mean declination of object centroid; ICRS [deg] |
+| `raSigma` | float | yes | Standard deviation of associated right ascensions, times cos(dec) [deg] |
+| `decSigma` | float | yes | Standard deviation of associated declinations [deg] |
+| `nDiaSources` | int | yes | Number of associated DIASources, up to and including the trigger |
+| `nCoverage` | int, nullable | yes | Number of L2 images whose footprint holds the object position, up to and including the trigger's |
+| `firstDiaSourceMjd` | double | yes | MJD of earliest associated diaSource (UTC scale) [MJD] |
 | `lastDiaSourceMjd` | double, nullable | yes | MJD of latest associated diaSource (UTC scale) [MJD] |
-| `validityStartMjd` | double | yes | Start of validity interval for this object summary (UTC scale) [MJD] |
 | `photoZ` | float, nullable | no, always null | Photometric redshift of the object or its host (stub) |
 | `photoZErr` | float, nullable | no, always null | Uncertainty of photoZ (stub) |
 | `F062PsfFluxMean` | float, nullable | yes | Mean PSF flux in F062 [nJy] |
@@ -310,9 +367,11 @@ Astronomical object derived from DIASources.
 | `F213PsfFluxMaxSlope` | float, nullable | yes | Maximum slope of PSF flux between any two F213 epochs [nJy/day] |
 | `F213PsfFluxErrMean` | float, nullable | yes | Mean of PSF flux errors in F213 [nJy] |
 
+Declared but not in the schema: `validityStartMjd`.
+
 ### The `ssMatch` record
 
-Known solar system object predicted near the triggering source (stub).
+Known solar system object predicted near the triggering source.
 
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
@@ -321,7 +380,7 @@ Known solar system object predicted near the triggering source (stub).
 | `dec` | double | yes | Predicted declination of the object at midpointMjd; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the object, East of North [deg] |
-| `predVMag` | float, nullable | yes | Predicted V-band magnitude from MPC H/G photometric parameters; null when the object has no catalogued H [mag] |
+| `predVMag` | float, nullable | yes | Predicted V-band magnitude from MPC H/G (null=no catalogued H) [mag] |
 
 ### The `refMatch` record
 
@@ -334,30 +393,30 @@ Reference-image catalog source near the triggering source.
 | `dec` | double | yes | Declination of the reference source; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the reference source, East of North [deg] |
-| `classStar` | float | yes | SExtractor CLASS_STAR star/galaxy score (1 = point-like); the star/galaxy array split uses providers.REFCAT_STAR_MIN_CLASS, recorded here so consumers can re-cut |
-| `flags` | int | yes | SExtractor extraction FLAGS bitmask of the reference source (2 = blended, 4 = saturated, ...) |
-| `magAuto` | float, nullable | yes | Kron-like automatic-aperture magnitude MAG_AUTO (AB, on the reference image's MAGZP); null when the measurement failed [mag] |
-| `magErrAuto` | float, nullable | yes | Uncertainty in magAuto; null with magAuto [mag] |
-| `elong` | float, nullable | yes | SExtractor ELONGATION (major/minor axis ratio) |
+| `classStar` | float | yes | SExtractor CLASS_STAR star/galaxy score (1=point-like, 0=extended) |
+| `flags` | int | yes | SExtractor extraction FLAGS bitmask of the reference source |
+| `magAuto` | float, nullable | yes | SExtractor MAG_AUTO, Kron-like aperture magnitude [mag] |
+| `magErrAuto` | float, nullable | yes | Uncertainty in magAuto [mag] |
+| `elongation` | float, nullable | yes | SExtractor ELONGATION (major/minor axis ratio) |
 | `fwhm` | float, nullable | yes | FWHM assuming a Gaussian core (FWHM_IMAGE) [arcsec] |
-| `halfLightRadius` | float, nullable | yes | Radius enclosing half of the source flux (FLUX_RADIUS at fraction 0.5); with magAuto, supports size-normalized host separations [arcsec] |
-| `kronRadius` | float, nullable | yes | Kron aperture scale factor (KRON_RADIUS, dimensionless; multiplies the profile's A_IMAGE per SExtractor convention) |
+| `halfLightRadius` | float, nullable | yes | Radius enclosing half of the source flux [arcsec] |
+| `kronRadius` | float, nullable | yes | SExtractor KRON_RADIUS, Kron aperture scale factor |
 
 ### The `nedMatch` record
 
-NED candidate host galaxy near the triggering source.
+NED object near the triggering source.
 
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
-| `prefName` | string | yes | NED preferred object name; the key for any NED lookup (NED has no stable numeric object id in this product) |
+| `prefName` | string | yes | NED preferred object name |
 | `ra` | double | yes | Right ascension of the NED object; ICRS [deg] |
 | `dec` | double | yes | Declination of the NED object; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the NED object, East of North [deg] |
-| `type` | string, nullable | yes | NED preferred object type (G, GPair, QSO, ...); null when NED has not classified the entry. |
-| `z` | float, nullable | yes | NED preferred redshift; null when NED has none. Frame is as published (assumed heliocentric, not CMB-corrected; NED does not document this); check zFlag before using |
-| `zUnc` | float, nullable | yes | Uncertainty in z; null when NED gives none |
-| `zFlag` | string, nullable | yes | NED redshift code: technique (S = spectroscopic, P = photometric, M = modelled) + 2-char method + optional '?' (uncertain), e.g. 'SLS'. Require zFlag[0] == 'S' for a secure host redshift; without this z is not interpretable |
+| `type` | string, nullable | yes | NED preferred object type, e.g. G, GPair, QSO (null=unclassified) |
+| `z` | float, nullable | yes | NED-preferred redshift (see zFlag) |
+| `zUnc` | float, nullable | yes | Uncertainty in z (null=unpublished) |
+| `zFlag` | string, nullable | yes | NED redshift code; leading 'S' (spectroscopic), 'P' (photometric), or 'M' (modeled) |
 
 ### The `lvsMatch` record
 
@@ -365,23 +424,23 @@ NED-LVS local-volume galaxy near the triggering source.
 
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
-| `prefName` | string | yes | NED preferred object name (NED-LVS objname); the same name as nedMatch.prefName, so the two arrays join by it |
-| `ra` | double | yes | Right ascension of the galaxy; ICRS [deg] |
-| `dec` | double | yes | Declination of the galaxy; ICRS [deg] |
+| `prefName` | string | yes | NED preferred object name (NED-LVS objname) |
+| `ra` | double | yes | Right ascension of the NED object; ICRS [deg] |
+| `dec` | double | yes | Declination of the NED object; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
-| `pa` | float | yes | Position angle from the triggering source to the galaxy, East of North [deg] |
-| `objType` | string, nullable | yes | NED preferred object type (G, GPair, ...) |
-| `z` | float, nullable | yes | NED-LVS fiducial redshift, heliocentric; null when none |
-| `zUnc` | float, nullable | yes | Uncertainty in z; null when unpublished |
-| `zTech` | string, nullable | yes | How z was measured: SPEC, PHOT, UNKN, INFD (inferred) or MOD (modelled); the redshift-quality handle |
-| `zQual` | boolean | yes | NED-LVS redshift quality flag: True = flagged UNRELIABLE (NED-LVS polarity, kept as published) |
+| `pa` | float | yes | Position angle from the triggering source to the NED object, East of North [deg] |
+| `type` | string, nullable | yes | NED preferred object type (NED-LVS objtype), e.g. G, GPair, QSO (null=unclassified) |
+| `z` | float, nullable | yes | NED-LVS fiducial redshift, heliocentric |
+| `zUnc` | float, nullable | yes | Uncertainty in z (null=unpublished) |
+| `zTech` | string, nullable | yes | How z was measured (SPEC=spectroscopic, PHOT=photometric, INFD=inferred, MOD=modeled, UNKN=unknown) |
+| `zQual` | boolean, nullable | yes | NED-LVS flags the redshift as unreliable |
 | `distMpc` | float, nullable | yes | The distance NED-LVS adopts for this galaxy [Mpc] |
 | `distMpcUnc` | float, nullable | yes | Uncertainty in distMpc [Mpc] |
-| `distMethod` | string, nullable | yes | Which measurement distMpc came from: 'Redshift' (from z; 99% of galaxies) or 'zIndependent' (a NED-D measurement; Cepheids, TRGB, SNe Ia, ...; distMpc is then that value) |
-| `diam` | float, nullable | yes | Angular major-axis diameter 2a; null when NED-LVS has no fiducial diameter (~19% of galaxies) [arcsec] |
+| `distMethod` | string, nullable | yes | Source of distMpc: 'Redshift' or 'zIndependent' |
+| `diam` | float, nullable | yes | Angular major-axis diameter 2a (null=no fiducial diameter) [arcsec] |
 | `diamBA` | float, nullable | yes | Minor-to-major axis ratio of the diameter ellipse |
 | `diamPA` | float, nullable | yes | Position angle of the diameter ellipse, East of North [deg] |
-| `diamQual` | boolean | yes | NED-LVS diameter quality flag: True = flagged HIGHLY UNCERTAIN (NED-LVS polarity, kept as published) |
+| `diamQual` | boolean, nullable | yes | NED-LVS flags the diameter as highly uncertain |
 | `ebv` | float, nullable | yes | Foreground Milky Way reddening E(B-V), Schlafly & Finkbeiner 2011 [mag] |
 | `magKs` | float, nullable | yes | 2MASS Ks apparent magnitude, Vega system [mag] |
 | `magKsUnc` | float, nullable | yes | Uncertainty in magKs [mag] |
@@ -401,29 +460,29 @@ Gaia DR3 source near the triggering source, at its epoch.
 | Field | Type | Filled | Meaning |
 |---|---|---|---|
 | `sourceId` | long | yes | Gaia DR3 source_id (stable within DR3; changes between releases) |
-| `ra` | double | yes | Right ascension of the source PROPAGATED by proper motion to the triggering source's epoch (mjdobs); ICRS [deg] |
+| `ra` | double | yes | Right ascension of the source at the triggering source's epoch; ICRS [deg] |
 | `dec` | double | yes | Declination of the source at the triggering source's epoch; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position, at its epoch [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the Gaia source, East of North [deg] |
-| `pmRA` | float, nullable | yes | Proper motion in right ascension, pmra*cos(dec) [mas/yr] |
+| `pmRa` | float, nullable | yes | Proper motion in right ascension, pmra*cos(dec) [mas/yr] |
 | `pmDec` | float, nullable | yes | Proper motion in declination [mas/yr] |
 | `parallax` | float, nullable | yes | Parallax [mas] |
-| `parallaxUnc` | float, nullable | yes | Uncertainty in parallax [mas] |
-| `ruwe` | float, nullable | yes | Renormalised unit weight error of the astrometric fit; > 1.4 suggests a poor single-star fit (binary, blend) |
+| `parallaxErr` | float, nullable | yes | Uncertainty in parallax [mas] |
+| `ruwe` | float, nullable | yes | Renormalized unit weight error of the astrometric fit |
 | `magG` | float, nullable | yes | Mean G magnitude, Vega [mag] |
 | `magBP` | float, nullable | yes | Mean integrated BP magnitude, Vega [mag] |
 | `magRP` | float, nullable | yes | Mean integrated RP magnitude, Vega [mag] |
 | `bpRp` | float, nullable | yes | BP - RP colour [mag] |
-| `fluxOverErrG` | float, nullable | yes | Mean G flux divided by its error; low values at a given magnitude indicate variability |
-| `variable` | boolean | yes | True if Gaia's variability analysis classified the source as VARIABLE (phot_variable_flag); False also when not analysed |
-| `nonSingleStar` | int | yes | Gaia non_single_star bit flags: 0 none, 1 astrometric binary, 2 spectroscopic binary, 4 eclipsing binary |
-| `inQsoCandidates` | boolean | yes | True if the source is in Gaia's quasar-candidates table |
-| `inGalaxyCandidates` | boolean | yes | True if the source is in Gaia's galaxy-candidates table |
+| `fluxOverErrG` | float, nullable | yes | Mean G flux divided by its error |
+| `photVariableFlag` | boolean, nullable | yes | Gaia phot_variable_flag is VARIABLE (false=any other value: not analyzed, or not variable) |
+| `nonSingleStar` | int, nullable | yes | Gaia non_single_star binary flags (1=astrometric, 2=spectroscopic, 4=eclipsing) |
+| `inQsoCandidates` | boolean, nullable | yes | Source is in Gaia's quasar-candidates table |
+| `inGalaxyCandidates` | boolean, nullable | yes | Source is in Gaia's galaxy-candidates table |
 | `probStar` | float, nullable | yes | DSC combined-model probability that the source is a star |
 | `probGalaxy` | float, nullable | yes | DSC combined-model probability that the source is a galaxy |
 | `probQuasar` | float, nullable | yes | DSC combined-model probability that the source is a quasar |
-| `duplicatedSource` | boolean | yes | True if Gaia removed another source within ~2 arcsec during processing (possible blend or duplicate) |
-| `ipdFracMultiPeak` | int | yes | Percentage of Gaia image windows with more than one peak; high values indicate a blend or resolved pair |
+| `duplicatedSource` | boolean, nullable | yes | Gaia removed another source within ~2 arcsec during processing |
+| `ipdFracMultiPeak` | int, nullable | yes | Percentage of Gaia image windows with more than one peak |
 
 ## The contract: best information at the time (2026-10-24)
 
