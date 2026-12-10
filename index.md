@@ -10,6 +10,7 @@ for every part of the sky that Roman observes at least twice. This website descr
 aspects of the project. For more general information please see [https://rapid.ipac.caltech.edu](https://rapid.ipac.caltech.edu)
 
 For every part of the sky that Roman images more than once, RAPID will deliver:
+
 **Prompt products** (available as made via Roman Research Nexus and AWS s3):
 - Reference and difference image
 - Souce catalogs from both the reference anddifference images
