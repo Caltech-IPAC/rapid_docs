@@ -16,13 +16,6 @@ code and configuration so results can be compared. Individual steps can
 be tested and revised independently without affecting published
 products.
 
-## Working together
-
-Team members work independently on the pipeline and discuss decisions
-that would be costly to change. There is no lead role and no review
-gate: the team owns the design. GitHub issues hold open questions and
-their discussion, and Git history records changes.
-
 ## Documentation
 
 The [RAPID Pipeline](../system/index) pages describe what the pipeline does to
