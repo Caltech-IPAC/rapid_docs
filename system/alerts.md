@@ -178,9 +178,9 @@ Top-level alert record.
 | `nedMatches` | array of nedMatch, nullable | yes | Nearest NED objects (null=not run) |
 | `lvsMatches` | array of lvsMatch, nullable | yes | Nearest NED Local Volume Sample galaxies (null=not run) |
 | `gaiaMatches` | array of gaiaMatch, nullable | yes | Nearest Gaia DR3 sources, proper-motion corrected (null=not run) |
-| `cutoutDifference` | bytes, nullable | yes | FITS cutout of difference image (RICE-compressed) |
-| `cutoutScience` | bytes, nullable | yes | FITS cutout of science image (RICE-compressed) |
-| `cutoutReference` | bytes, nullable | yes | FITS cutout of reference image (RICE-compressed) |
+| `cutoutDifference` | bytes, nullable | yes | FITS cutout of difference image: HDU 1, RICE tile-compressed, lossy; pixel unit is its BUNIT |
+| `cutoutScience` | bytes, nullable | yes | FITS cutout of science image: HDU 1, RICE tile-compressed, lossy; pixel unit is its BUNIT |
+| `cutoutReference` | bytes, nullable | yes | FITS cutout of reference image: HDU 1, RICE tile-compressed, lossy; pixel unit is its BUNIT |
 
 Declared but not in the schema: `observationReason`, `targetName`.
 
@@ -205,11 +205,11 @@ Individual source detection on a difference image.
 | `raErr` | float, nullable | yes | 1-sigma angular uncertainty in right ascension [deg] |
 | `decErr` | float, nullable | yes | 1-sigma angular uncertainty in dec [deg] |
 | `band` | string | yes | Filter band name |
-| `psfFlux` | float, nullable | yes | Flux from PSF-fit on difference image [nJy] |
+| `psfFlux` | float, nullable | yes | Flux from PSF-fit on difference image, signed sci-ref (negative when isNegative) [nJy] |
 | `psfFluxErr` | float, nullable | yes | Uncertainty in psfFlux [nJy] |
-| `snr` | float, nullable | yes | Signal-to-noise ratio (psfFlux / psfFluxErr) |
+| `snr` | float, nullable | yes | Signal-to-noise ratio (psfFlux / psfFluxErr), signed as psfFlux |
 | `isNegative` | boolean | yes | Source is from negative subtraction (ref-sci) |
-| `apFlux` | float, nullable | yes | Aperture flux on difference image [nJy] |
+| `apFlux` | float, nullable | yes | Aperture flux on difference image, signed as psfFlux [nJy] |
 | `apFluxErr` | float, nullable | yes | Uncertainty in apFlux [nJy] |
 | `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on [mag] |
 | `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the source position (null=no map) |
@@ -218,7 +218,7 @@ Individual source detection on a difference image.
 | `refFlux` | float, nullable | no, always null | Forced PSF flux on reference image (stub) [nJy] |
 | `refFluxErr` | float, nullable | no, always null | Uncertainty in refFlux (stub) [nJy] |
 | `diffimglimmag` | float, nullable | no, always null | Estimated 5-sigma limiting magnitude of difference image (stub) [mag] |
-| `psfQfit` | float, nullable | no, always null | PSF-fit quality parameter |
+| `psfQfit` | float, nullable | no, always null | PSF-fit quality parameter (stub) |
 | `psfCfit` | float, nullable | yes | PSF-fit chi parameter |
 | `psfRChi2` | float, nullable | yes | Reduced chi-square of PSF fit |
 | `psfNdata` | int, nullable | yes | Number of pixels used in PSF fit |
@@ -226,7 +226,7 @@ Individual source detection on a difference image.
 | `roundness1` | float, nullable | yes | DAOFIND symmetry roundness (0=round) |
 | `roundness2` | float, nullable | yes | DAOFIND Gaussian-fit roundness (0=round) |
 | `elongation` | float, nullable | yes | Ratio of the source's windowed A-axis to B-axis (1=round) |
-| `peak` | float, nullable | no, always null | Peak pixel value in source stamp [DN] |
+| `peak` | float, nullable | no, always null | Peak pixel value in source stamp (stub) [DN] |
 | `extendedness` | float, nullable | no, always null | Probability of being extended (stub) |
 | `reliability` | float, nullable | yes | Real/bogus score (0=bogus, 1=real, null=unscored) |
 | `reliabilityThreshold` | float, nullable | yes | Score at or above which a classification is real |
@@ -237,7 +237,7 @@ Individual source detection on a difference image.
 | `ixxErr` | float, nullable | no, always null | Uncertainty in ixx (stub) [pixel^2] |
 | `iyyErr` | float, nullable | no, always null | Uncertainty in iyy (stub) [pixel^2] |
 | `ixyErr` | float, nullable | no, always null | Uncertainty in ixy (stub) [pixel^2] |
-| `psfFitFlags` | long, nullable | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags (null=no PSF fit) |
+| `psfFitFlags` | long, nullable | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags (null=no PSF fit, 0=none): 1 partial fit region, 2 position outside image, 4 non-positive flux on the image fitted, 8 possible non-convergence, 16 no covariance, 32 position near a bound, 64 no overlap with data, 128 fully masked, 256 too few pixels, 512 non-finite position, 1024 non-finite flux, 2048 non-finite local background, 4096 position outside the fit box, 16384 inside a bright reference source's footprint (RAPID's bit). psfFlux is unreliable with any of 4, 8, 16, 1024 |
 | `isSSCandidate` | boolean, nullable | yes | Known solar system object predicted within 0.5 arcsec (null=not run) |
 | `firstRefMjd` | double, nullable | yes | Midpoint MJD of the earliest reference-image exposure covering this position (UTC scale) [MJD] |
 | `lastRefMjd` | double, nullable | yes | Midpoint MJD of the latest reference-image exposure covering this position (UTC scale) [MJD] |
@@ -277,7 +277,7 @@ Forced photometry measurement at a diaObject position.
 | `scienceFluxErr` | float, nullable | yes | Uncertainty in scienceFlux [nJy] |
 | `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on [mag] |
 | `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the measured position (null=no map) |
-| `psfFitFlags` | long | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags, the difference and science fits combined (65536=non-finite fit) |
+| `psfFitFlags` | long | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags, the difference and science fits combined (bits as diaSource.psfFitFlags; 65536=non-finite fit) |
 | `midpointMjd` | double | yes | Mid-observation time of the measured exposure (UTC scale) [MJD] |
 | `timeProcessedMjd` | double | yes | Time measurement was processed (UTC scale) [MJD] |
 
