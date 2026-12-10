@@ -7,7 +7,7 @@ Roman Alerts Promptly from Image Differencing (RAPID) is a NASA-funded
 Project Infrastructure Team for Roman,
 based at Caltech/IPAC, that will generate and disseminate low-latency alerts from image differencing
 for every part of the sky that Roman observes at least twice. This website describes the technical
-aspects of the project. For more information on the scientific aspects, please see [https://rapid.ipac.caltech.edu](https://rapid.ipac.caltech.edu)
+aspects of the project. For more general information please see [https://rapid.ipac.caltech.edu](https://rapid.ipac.caltech.edu)
 
 For every part of the sky that Roman images more than once, RAPID will deliver:
 **Prompt products** (available as made via Roman Research Nexus and AWS s3):
