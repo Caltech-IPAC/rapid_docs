@@ -35,7 +35,7 @@ One set for each field and filter ([Reference images](../system/reference)).
 One set for each science image that is differenced
 ([Image differencing](../system/difference)). SFFT's files are the
 published difference and the ones alerts are made from. ZOGY's files
-and the naive difference image's are diagnostics.
+are diagnostics.
 
 | Filename | Description |
 |---|---|
@@ -43,7 +43,7 @@ and the naive difference image's are diagnostics.
 | `<image>_reformatted_unc.fits` | Uncertainty image of the science image, from the gain and read-noise model |
 | `<image>_reformatted_pv.fits` | Reformatted science image with its distortion written as PV keywords |
 | `<science PSF>_normalized.fits` | Science PSF of the image's filter and SCA, normalized to unit sum |
-| `refimage_psf.fits` | Reference PSF given to the subtraction methods |
+| `refimage_psf.fits` | Reference PSF, which is input to ZOGY |
 | `awaicgen_output_mosaic_image_resampled.fits` | Reference image resampled onto the science image's pixel grid and background subtracted, before gain matching |
 | `awaicgen_output_mosaic_cov_map_resampled.fits` | Reference coverage map resampled onto the science image's pixel grid: the mask of every difference image |
 | `awaicgen_output_mosaic_uncert_image_resampled.fits` | Reference uncertainty image resampled onto the science image's pixel grid |
@@ -70,24 +70,23 @@ and the naive difference image's are diagnostics.
 | `zogy_diffimage_masked_psfcat_finder[_negative].txt` | PhotUtils star-finder catalog of the ZOGY difference image |
 | `zogy_diffimage_masked_psfcat[_negative].parquet` | PSF-fit catalog of the ZOGY difference image, as Parquet |
 | `zogy_diffimage_masked_psfcat_residual[_negative].fits` | Residual image of the PSF fits on the ZOGY difference image |
-| `naive_diffimage_masked[_negative].fits` | Naive difference image (science image minus gain-matched reference image), with NaN where the reference has no coverage |
-| `naive_diffimage_uncert_masked.fits` | Uncertainty image of the naive difference image |
-| `naive_diffimage_masked[_negative].txt` | SourceExtractor catalog of the naive difference image |
 
-A sign's three PSF-fit files are written only when its PSF-fit catalog
+A sign's four PSF-fit files are written only when its PSF-fit catalog
 could be made.
 
 ## Packet
 
-One set for each difference image whose alerts are made
-([Alerts](../system/alerts)).
+One set for each difference image for which alert packets are made
+([Alerts](../system/alerts)). The set is written whether or not the
+difference image passes the quality checks that withhold its alerts from
+the alert stream.
 
 | Filename | Description |
 |---|---|
-| `packets/<exposure>-<detector>-<filter>.avro` | The alert packets of the difference image, in one Avro file, schema 00.09 ([fields](../system/alerts.md#the-alert-packet)) |
+| `packets/<exposure ID>-<SCA>-<filter ID>.avro` | The alert packets of the difference image, in one Avro file, schema 00.09 ([fields](../system/alerts.md#the-alert-packet)) |
 | `packets.parquet` | Index of the packets: where each one lies in the Avro file |
 | `forced.parquet` | The forced photometry the packets carry |
-| `external.parquet` | The catalog matches the packets carry |
+| `external.parquet` | The Gaia, NED, NED-LVS and solar-system matches the packets carry |
 
 Each alert is also sent to the alert stream as one message.
 

@@ -70,13 +70,13 @@ An alert consists of the following:
   |---|---|---|
   | `gaiaMatches` | Gaia DR3, with positions propagated to the epoch of the detection using proper motion | 1 arcsec |
   | `refStarMatches`, `refGalaxyMatches` | SourceExtractor catalog of the reference image, split by star/galaxy classification | 5 arcsec |
-  | `nedMatches` | NED, restricted to candidate host galaxies | |
+  | `nedMatches` | NED | 10 arcsec |
   | `lvsMatches` | NED Local Volume Sample (LVS), with distances, sizes, star-formation rates and stellar masses | 30 arcsec |
-  | `ssMatches` | Known solar-system objects, from Minor Planet Center orbits predicted at the mid-exposure time | approximately 7 arcsec |
+  | `ssMatches` | Known solar-system objects, from JPL Small-Body Database (SBDB) orbits predicted at the mid-exposure time | approximately 7 arcsec |
 
-  Each array is null when the match could not be run, empty when no
-  catalog object lies within the search radius, or contains the nearest
-  matches. A full array of three means that the neighborhood may extend
+  Each match array is null when the match could not be run, empty when
+  no catalog object lies within the search radius, or contains the
+  nearest matches. A full array of three means that the neighborhood may extend
   beyond what is reported.
 
   Note that Gaia reaches a G magnitude of approximately 21, and so most
@@ -106,7 +106,17 @@ Please note the following about the tables:
 
 - `psfFitFlags` is the flag bitmask from the PSF fit. It is 0 when the
   fit did not return a flux, in which case `psfFlux` and `psfFluxErr`
-  contain the 3-pixel aperture flux.
+  contain the flux in the aperture of 3 pixels in diameter.
+- `xErr`, `yErr`, `raErr` and `decErr` are null for detections stored
+  before these quantities were recorded.
+- `prvDiaSources` and `prvDiaForcedSources` are null, not empty, when
+  there is nothing to report.
+- `firstDiaSourceMjd` and `lastDiaSourceMjd` are computed over the
+  triggering detection and `prvDiaSources`, i.e., the 365.25-day
+  window, and are exposure start times. `nDiaSources` and the flux
+  statistics cover the whole history of the object.
+- A negative detection enters the `<band>PsfFlux` statistics of its
+  object with a negative sign.
 - `nDiaSources` is the number of detections of the object up to and
   including the triggering detection.
 - The `x` and `y` of a detection are the SourceExtractor windowed
@@ -128,7 +138,7 @@ Top-level alert record.
 | `ssMatches` | array of ssMatch, nullable | when the solar-system match runs | Nearest known solar system objects (max 3) within about 7 arcsec of the triggering source; null if association was not run, empty if none found |
 | `refStarMatches` | array of refMatch, nullable | yes | Nearest star-classified reference-catalog sources (max 3, nearest first) within 5 arcsec of the triggering source; null if matching was not run (catalog unavailable), empty if none within the radius; a full array (3) means the neighborhood may extend beyond what is reported (crowding) |
 | `refGalaxyMatches` | array of refMatch, nullable | yes | Nearest galaxy-classified reference-catalog sources (max 3, nearest first) within 5 arcsec of the triggering source; null/empty semantics as refStarMatches |
-| `nedMatches` | array of nedMatch, nullable | yes | Nearest NED candidate host galaxies (max 3, nearest first) within the NED match radius of the triggering source; null if matching was not run (disabled, or NED unavailable/unreachable), empty if none within the radius; a full array (3) means the neighborhood may extend beyond what is reported. Restricted to host candidates; an unrestricted NED match is ~98% non-galaxy at this depth |
+| `nedMatches` | array of nedMatch, nullable | yes | Nearest NED objects (max 3, nearest first) within 10 arcsec of the triggering source; null if matching was not run (disabled, or NED unavailable/unreachable), empty if none within the radius; a full array (3) means the neighborhood may extend beyond what is reported. Restricted to host candidates; an unrestricted NED match is ~98% non-galaxy at this depth |
 | `lvsMatches` | array of lvsMatch, nullable | yes | Nearest NED-LVS galaxies (max 3, nearest first) within 30 arcsec of the triggering source; NED's vetted local-volume sample (D < 1000 Mpc) with distances, angular diameters, photometry, SFR and stellar mass; null if matching was not run (disabled, or the table unavailable), empty if none within the radius; a full array (3) means the neighborhood may extend beyond what is reported. Joins to nedMatches by prefName |
 | `gaiaMatches` | array of gaiaMatch, nullable | yes | Nearest Gaia DR3 sources (max 3, nearest first) within 1 arcsec of the triggering source, with catalog positions propagated by proper motion to its epoch; a known-star veto and variable/non-single-star tag (Gaia reaches G ~ 21, so most detections match nothing); null if matching was not run (disabled, or the copy unavailable), empty if none within the radius. In the bulge the chance-coincidence rate at 1 arcsec is ~0.3 per detection: cut on sep |
 | `cutoutDifference` | bytes, nullable | yes | RICE-compressed FITS cutout of difference image: an empty primary HDU and the image as a tile-compressed extension (HDU 1), as fpack writes; lossy, pixels quantized to a quarter of the background noise |
@@ -147,23 +157,23 @@ Individual source detection on a difference image.
 | `expId` | long | yes | RAPID-assigned exposure identifier (not a Roman SOC identifier; see observation_id) |
 | `detector` | int | yes | Detector (SCA) number |
 | `diaObjectId` | long | yes | Associated diaObject identifier |
-| `midpointMjd` | double | yes | Effective mid-observation time: the exposure start plus half the exposure time (UTC scale) [MJD] |
+| `midpointMjd` | double | yes | Mid-observation time of the exposure, as its L2 file gives it (UTC scale) [MJD] |
 | `timeProcessedMjd` | double, nullable | yes | Time alert was processed (UTC scale) [MJD] |
 | `exposureTime` | float, nullable | yes | Exposure time [s] |
 | `ra` | double | yes | Right ascension; ICRS [deg] |
 | `dec` | double | yes | Declination; ICRS [deg] |
 | `x` | float | yes | x-pixel position on detector [pixels] |
 | `y` | float | yes | y-pixel position on detector [pixels] |
-| `xErr` | float, nullable | no, always null | Uncertainty in x [pixels] |
-| `yErr` | float, nullable | no, always null | Uncertainty in y [pixels] |
-| `raErr` | float, nullable | no, always null | Uncertainty in ra [deg] |
-| `decErr` | float, nullable | no, always null | Uncertainty in dec [deg] |
+| `xErr` | float, nullable | yes | 1-sigma uncertainty in x, from the SourceExtractor windowed position [pixels] |
+| `yErr` | float, nullable | yes | 1-sigma uncertainty in y, from the SourceExtractor windowed position [pixels] |
+| `raErr` | float, nullable | yes | 1-sigma uncertainty in ra, as dRA cos(Dec) [deg] |
+| `decErr` | float, nullable | yes | 1-sigma uncertainty in dec [deg] |
 | `band` | string, nullable | yes | Filter band name (F062, F087, F106, F129, F146, F158, F184, F213) |
 | `psfFlux` | float, nullable | yes | Flux from PSF-fit on difference image [nJy] |
 | `psfFluxErr` | float, nullable | yes | Uncertainty in psfFlux [nJy] |
 | `snr` | float, nullable | yes | Signal-to-noise ratio (psfFlux / psfFluxErr) |
 | `isNegative` | boolean | yes | true if source is from negative (ref minus sci) subtraction |
-| `apFlux` | float, nullable | yes | SourceExtractor 3 pixel aperture flux on the difference image [nJy] |
+| `apFlux` | float, nullable | yes | SourceExtractor flux in the aperture of 3 pixels in diameter, on the difference image [nJy] |
 | `apFluxErr` | float, nullable | yes | Uncertainty in apFlux [nJy] |
 | `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on: the magnitude of 1 DN/s [mag] |
 | `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the source position, a factor in the fluxes; null when the image has no map |
@@ -185,13 +195,12 @@ Individual source detection on a difference image.
 | `reliability` | float, nullable | yes | Real/bogus score from the RuBR-AT classifier, 0 (bogus) to 1 (real); null when the detection was not scored |
 | `reliabilityThreshold` | float, nullable | yes | Score at or above which the classifier calls a detection real |
 | `reliabilityVersion` | string, nullable | yes | Identifier of the real/bogus model that produced the score |
-| `ixx` | float, nullable | no, always null | Adaptive second moment Ixx [arcsec^2] |
-| `iyy` | float, nullable | no, always null | Adaptive second moment Iyy [arcsec^2] |
-| `ixy` | float, nullable | no, always null | Adaptive second moment Ixy [arcsec^2] |
-| `ixxErr` | float, nullable | no, always null | Uncertainty in ixx [arcsec^2] |
-| `iyyErr` | float, nullable | no, always null | Uncertainty in iyy [arcsec^2] |
-| `ixyErr` | float, nullable | no, always null | Uncertainty in ixy [arcsec^2] |
-| `elong` | float, nullable | no, always null | Elongation of source: ratio of major to minor axis |
+| `ixx` | float, nullable | yes | SourceExtractor windowed second moment along x on the SCA axes [pixel^2] |
+| `iyy` | float, nullable | yes | SourceExtractor windowed second moment along y on the SCA axes [pixel^2] |
+| `ixy` | float, nullable | yes | SourceExtractor windowed cross moment on the SCA axes [pixel^2] |
+| `ixxErr` | float, nullable | no, always null | Uncertainty in ixx [pixel^2] |
+| `iyyErr` | float, nullable | no, always null | Uncertainty in iyy [pixel^2] |
+| `ixyErr` | float, nullable | no, always null | Uncertainty in ixy [pixel^2] |
 | `psfFitFlags` | long | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags; bit definitions follow the PhotUtils version used by the pipeline |
 | `pixelFlags_saturated` | boolean, nullable | no, always null | Source has saturated pixels |
 | `pixelFlags_bad` | boolean, nullable | no, always null | Source has bad pixels |
@@ -284,7 +293,7 @@ Known solar system object predicted near the triggering source.
 | `dec` | double | yes | Predicted declination of the object at midpointMjd; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the object, East of North [deg] |
-| `predVMag` | float, nullable | yes | Predicted V-band magnitude from MPC H/G photometric parameters; null when the object has no catalogued H [mag] |
+| `predVMag` | float, nullable | yes | Predicted V-band magnitude from the H/G photometric parameters in the JPL Small-Body Database; null when the object has no catalogued H [mag] |
 
 ### The `refMatch` Record
 
@@ -308,7 +317,7 @@ Reference-image catalog source near the triggering source.
 
 ### The `nedMatch` Record
 
-NED candidate host galaxy near the triggering source.
+NED object near the triggering source.
 
 | Field | Type | Filled | Meaning |
 |---|---|---|---|

@@ -47,7 +47,7 @@ SCA 12 (WFI12) has a guide-window ghost that is not flagged in the DQ
 array. It is a box of near-zero signal at fixed columns, in the rows of
 the guide window, and it is present in every exposure regardless of
 whether the SCA is guiding. The box, which is 24 columns wide and
-comprises 432 pixels total, is also set to NaN.
+spans the rows of the guide window plus two more, is also set to NaN.
 ```
 
 ## Conversion to FITS
@@ -61,8 +61,8 @@ image, the fitted WCS reproduces the original to better than 10^-5
 arcsec at the image center and corners.
 
 The mid-exposure time is taken from the file metadata and stored with
-the image. All subsequent measurements made on the image are assigned
-this time.
+the image. It is the observation time reported for each detection
+and forced-photometry measurement made on the image.
 
 ## Photometric Calibration
 

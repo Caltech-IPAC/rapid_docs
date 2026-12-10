@@ -42,7 +42,7 @@ the science image, and bits 11 to 17 the subtraction.
 |---|---|---|
 | 0, 1 | 1, 2 | ZOGY's positive, negative SourceExtractor catalog was not made |
 | 2, 3 | 4, 8 | SFFT's positive, negative SourceExtractor catalog was not made |
-| 4, 5 | 16, 32 | the naive difference image's positive, negative SourceExtractor catalog was not made |
+| 4, 5 | 16, 32 | the naive difference image's positive, negative SourceExtractor catalog was not made; never set, because the naive difference image is not made |
 | 6 | 64 | the science image's median is above 1 DN/s |
 | 7 | 128 | its robust pixel noise, 0.5 (p84 − p16), is above 0.1 DN/s |
 | 8 | 256 | more than 10 percent of its finite pixels are at or above the saturation level |

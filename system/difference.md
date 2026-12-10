@@ -11,9 +11,9 @@ inputs are the science image from the [intake](intake) step, the
 image along with its coverage map, uncertainty image and catalog, the
 science-image PSF and the reference-image PSF.
 
-There are difference-image products from three different methods: SFFT,
-ZOGY, and naive (simple science image minus reference image). Only the
-SFFT difference image is used for source detection and alert production.
+There are difference-image products from two different methods, SFFT
+and ZOGY. Only the SFFT difference image is used for source detection
+and alert production.
 
 ## The Science PSF
 
@@ -23,8 +23,9 @@ forms.
 
 The **oversampled** form is the effective PSF at three times the
 sampling of the SCA pixels. It is used for all PSF fits to individual
-sources, namely the fit at each detection, the PSF-fit catalogs and
-forced photometry. With an oversampled model, the fit can account for
+sources on the SFFT difference image, namely the fit at each detection,
+the SFFT PSF-fit catalogs and forced photometry. The ZOGY PSF-fit
+catalogs are fitted with the ZOGY difference-image PSF. With an oversampled model, the fit can account for
 the position of the source within its pixel.
 
 The **phase-averaged** form is the same PSF at the sampling of the SCA
@@ -62,11 +63,12 @@ and the resampled reference image.
 Gain matching puts the reference image on the flux scale of the science
 image, and measures the residual positional offset between the two
 images. The SourceExtractor catalogs from the two images are matched.
-The scale factor for the reference image is computed from the fluxes of
-the matched sources, using the zero points of the science image and the
-reference image, and the offset is computed from the median of their
-position differences. If there are too few matched sources, the scale
-factor is set to the ratio of the zero points and no offset is applied.
+The scale factor for the reference image is the median of the ratios of
+the aperture fluxes of the matched sources in the two images, and the
+offset is computed from the median of their position differences. If
+there are fewer than 20 matched sources, the scale factor is computed
+from the zero points of the science image and the reference image
+instead, and no offset is applied.
 The reference image is then shifted by the median offsets.
 
 Note that all difference images are on the flux scale of the science
@@ -88,7 +90,8 @@ bias the fit:
 - All masked pixels (NaN pixels are zero-filled for the fit) and the
   pixels within 2 pixels of a masked pixel.
 - Sources with an isophotal area of 2,000 pixels or more, out to twice
-  the radius of a circle of that area. This excludes saturated stars,
+  the radius of a circle of that area or 100 pixels, whichever is
+  larger. This excludes saturated stars,
   for which the missing core makes the peak appear faint.
 
 Without the last two exclusions, the kernel fit for early flight science
@@ -101,11 +104,6 @@ exclusions applied.
 ZOGY is run on the same prepared images as a second, independent image
 subtraction. The ZOGY difference image, SCORR image and catalogs are
 kept for comparison purposes. No alerts are produced from them.
-
-### Naive
-
-A naive difference image (science image minus gain-matched reference
-image) is also kept as a diagnostic.
 
 ### Masking and Negative Difference Images
 
@@ -128,9 +126,11 @@ alerts. The following are computed for each detection:
   a 3 x 3 median filter. It is near 1 for a real positive source and
   near 0 for noise or a dipole. `nneg` and `nbad` are the numbers of
   negative and unusable pixels in the stamp.
-- **Shape parameters**: the DAOFIND sharpness and two roundness
-  statistics, and the SourceExtractor windowed position and axes.
-- **Aperture flux** in the SourceExtractor 3-pixel aperture.
+- **Shape parameters**: the SourceExtractor windowed position and axes
+  and, for the detections that are fitted, the DAOFIND sharpness and two
+  roundness statistics.
+- **Aperture flux** in the SourceExtractor aperture of 3 pixels in
+  diameter.
 - **PSF fit** with the oversampled science-image PSF, which gives the
   flux, its uncertainty, the fitted position, the reduced chi-square and
   the fit flags.
@@ -142,10 +142,14 @@ A detection is kept if all of the following conditions are met:
 |---|---|
 | Distance from the image edge | > 2 pixels |
 | `sumrat` | > 0.4 |
-| S/N in the 3-pixel aperture | > 5 |
+| S/N in the 3-pixel-diameter aperture | > 5 |
 | Real/bogus score, if available | > 0 |
 
-The PSF fit is done for the detections that are kept.
+The conditions are applied in the order listed. The PSF fit is done for
+the detections that pass the first three conditions, and the real/bogus
+score, which takes the results of the fit as input, is computed and
+applied last. A condition is not applied to a detection for which the
+quantity is not finite.
 
 PhotUtils PSF-fit catalogs are also made from the SFFT positive and
 negative difference images (DAOStarFinder, with an upper limit on
@@ -157,7 +161,8 @@ itself. Note that a source whose peak pixel is masked is still missed.
 ## The Real/Bogus Score
 
 Each detection is scored by RuBR-AT, which is a classifier that takes
-the measurements of the detection as input and outputs a score from 0
+the measurements of the detection and cutouts of the science, reference
+and difference images as input and outputs a score from 0
 (bogus) to 1 (real). The threshold of the model for classifying a
 detection as real is 0.5134. Detections are not filtered at that
 threshold in the pipeline. Only detections with a score of 0 or below
@@ -180,8 +185,8 @@ SourceExtractor flags are grouped by the
 [sky tile](../reference/tiling) (field) in which each one falls,
 regardless of its location on the science image, and are matched against
 the existing objects in that sky tile and its neighbors. A detection
-within 0.055 arcsec of an object, which is half of an SCA pixel, is
-associated with that object. A detection with no match founds a new
+is associated with every object within 0.055 arcsec of it, which is
+half of an SCA pixel. A detection with no match founds a new
 object at its own position.
 
 The founding position of an object never changes, and it is the position
@@ -206,8 +211,10 @@ Every difference image is evaluated, and the results are stored with the
 difference image as its InfoBits (see
 [Quality Flags](../reference/quality)). The checks cover whether each
 catalog could be made, the background level, pixel noise, saturation,
-FWHM and limiting magnitude of the science image, and the following five
-metrics of the image subtraction itself:
+FWHM and limiting magnitude of the science image, the number of
+detections, whether the PSF of the resampled reference image could be
+measured, and the following five metrics of the image subtraction
+itself:
 
 | Check | Metric | Alerts withheld when |
 |---|---|---|
