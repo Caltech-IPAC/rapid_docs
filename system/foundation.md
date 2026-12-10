@@ -9,8 +9,9 @@ of the pipeline repository implements: `database/schema.sql`, the
 package `rapidpipe.foundation`, the stages `intake`, `import`, `psf`,
 `reference`, `difference` and `packet`, the loop, the quality gate, the
 Kafka publication, the reader `scripts/read_packets.py`, the run
-validation `scripts/validate_run.py`, the check script
-`scripts/check_run.sh` and the queries in `database/queries.sql`.
+validation `scripts/validate_run.py`, the on-request check toolbox
+`scripts/check.py`, the October acceptance suite `scripts/check_run.sh`
+and the queries in `database/queries.sql`.
 The schema's entity diagram,
 [`database/schema.svg`](https://github.com/Caltech-IPAC/rapid/blob/main/database/schema.svg),
 is drawn from `schema.sql` by `scripts/schema_diagram.py`.
@@ -305,14 +306,17 @@ official.
 
 The one exception is the object catalog
 ({ref}`ruling <decision-association-in-difference>`). The difference
-job reads the objects of its own run in each field its sources fall in
+job reads its dataset's objects, of every run
+({ref}`ruling <decision-objects-across-runs>`), in each field its sources fall in
 and those fields' neighbours, as they stand when it runs
 ({ref}`ruling <decision-association-by-source-field>`), and the packet job reads the trigger's objects, their official
 members and the forced-photometry window the same way. Each records
 exactly what it read, one `input` row per founding job or set seen,
-written by the publisher from the manifest's `reads`. The run scope
-keeps a recipe from reading another recipe's objects; the recorded read
-gives the same rows again. The same night run in another order founds
+written by the publisher from the manifest's `reads`. The dataset scope
+keeps a recipe from reading another dataset's objects; the recorded read
+names every job whose objects it read, so with the fields it read (its
+accepted sources' fields and their neighbours) it gives the same rows
+again. The same night run in another order founds
 some objects from a different epoch, so their ids differ, and a
 comparison across recipes goes through source memberships.
 
@@ -528,6 +532,29 @@ rebased to its origin, instead of inserting a second. `dev`'s route,
 tolerate duplicates and merge later, changes object ids after alerts
 have carried them, and is not taken.
 
+The locks are held for as little as the reconcile needs
+({ref}`ruling <decision-publish-lock>`). A job takes them only for a
+catalog it founded an object in, `objects` or `xobjects` separately: a
+job that only joined objects already published has nothing to reconcile
+there, and its memberships load without a lock. Under the locks the
+publisher reads the objects of the jobs that filed rows under those
+fields and are neither the job nor in its recorded read, found through
+`job_fields` (`objects_unseen` and `xobjects_unseen`), then loads the
+catalog's rows, records `job_fields` and the job's read in `job_inputs`
+in one statement, binds and commits. Everything else, `sources`,
+`xsources` and every table that has no field children (a difference's
+`diffimages` and `diffimmeta` among them), loads in the same transaction
+before the locks at the job's first try, once its fields read free,
+which keeps the hold short when nothing contends. A try that then loses
+a lock rolls those loads back. A job that has lost a try therefore
+takes its locks first at every later try and makes those loads under
+them, once, as steps of the hold. In run 313 (flight-kepler-9, 7,101
+differences, 2026-12-05) every try that found its fields free loaded
+first: the `xsources` loads summed to 77,006 s, an estimated 73,000 to
+76,000 s of it rolled back, against 12,272 s of lock hold. The job's
+read is under the locks at every try, since its length grows with the
+run.
+
 **A superseded source set's memberships leave with it.** `dev`'s prune
 deleted members whose difference image was no longer best. Here
 official-ness of a membership is its source set's, so a re-differenced
@@ -601,7 +628,7 @@ and `dev`'s per-object forced-photometry store.
 | `rapidpipe job wait --job N [N ...] [--timeout S]` | blocks until every named job is published or failed, reconciling with Batch each check; exits 0 when all published, 1 when one failed, 2 at the timeout |
 | `rapidpipe publish --run <id> [--settings FILE]` | the recovery sweep: produces the run's official packet sets that their own jobs did not send and the gate does not hold, and stamps each (Publication to Kafka, below) |
 | `rapidpipe loop --run --filters --scas --pointings [--passes] --job-definition [--job-queue]` | carries a selection one stage forward per pass until it drains ([loop](loop)) |
-| `rapidpipe reprocess --run --stem [--skip-intake] (--job-definition [--job-queue] \| --local \| --dry-run)` | processes one L2 file of the run's dataset again, intake, difference and packet in turn, or the last two with `--skip-intake`, each job expecting the binding open on its key when it is recorded ({ref}`ruling <decision-reprocess-verb>`) |
+| `rapidpipe reprocess --run (--stem \| selection) [--skip-intake] (--job-definition [--job-queue] \| --local \| --dry-run)` | processes one L2 file of the run's dataset again, or every one the loop's selection admits, intake, difference and packet in turn, or the last two with `--skip-intake`, each job expecting the binding open on its key when it is recorded; many files go stage by stage in chunks under the run's `[batch]` ceilings ({ref}`ruling <decision-reprocess-verb>`, {ref}`by selection <decision-reprocess-selection>`) |
 
 A refusal exits 1 with the binding named. The exception is a refusal
 because the job's run is not live: the job is published and its rows
@@ -999,10 +1026,29 @@ a retried batch's duplicate within one send; a set sent again (a rerun,
 the sweep) is a replay consumers tolerate, and nothing here is
 exactly-once.
 
+`rapidpipe publish --dataset <name> --topic <topic>` is the copy: every
+official packet set of the dataset, of whichever run and stamped or
+not, goes to the named topic through the same boundary, so a set the
+gate holds is not copied. A copy neither reads nor writes the stamp,
+which records a set's send to its run's own topic; nothing records a
+copy, a second one sends every set again, and the first set that fails
+stops it. It is how selected datasets reach a topic that outside
+consumers read, as a deliberate act apart from running.
+
 `rapidpipe publish --run <id>` is the recovery sweep and the verb that
-publishes again: it takes every official, unstamped set whose job ended
-more than about an hour ago, through the same boundary. A set inside
-that window is its container's to send and is reported as `waiting`.
+publishes again: it takes every official, unstamped set whose container
+can no longer send it, through the same boundary. A job records its end
+when it publishes, before it sends, so its end opens a window of about an
+hour (`SETTLE_S`, twice the send timeout and a margin); but Batch says
+when the container has ended, and a set whose Batch job has ended, or is
+no longer listed, is the sweep's at once: the stamp is committed before
+the process exits, so an unstamped set of an ended container is one
+nobody else will send. The clock stands only where Batch cannot answer
+(a job run outside Batch, a describe call that failed). A set still
+its container's to send is reported as `waiting`,
+unless the gate holds it: the gate is asked for every unstamped set of
+the pass, so a held set is reported as `held` at once and never waits,
+the window being for a send that a held set has none of.
 The loop does not sweep and does not wait for a send: a pass that sent
 sets one at a time held submission behind them (2026-12-03), so the
 sweep is run beside a loop, as its own process, by whatever starts the
@@ -1419,7 +1465,8 @@ products; 7 to 10 on the operations.
 
 1. **Lineage closes.** Every published row names a published job and
    every job a run; every `job_inputs` row resolves to a published row
-   of its product and key; every binding, open or closed, names a
+   of its product and key (an object catalog read, keyed by its dataset
+   alone, to a row of that dataset); every binding, open or closed, names a
    published job's rows. No orphans either way.
 2. **Parquet and tables agree.** Each declared output's row count is
    the table's count for that job, and the manifest's checksums match
@@ -1487,6 +1534,37 @@ that sent no packet as FAIL. Every run of the breadth part was checked
 with it, and every one was clean, as was every run of the second
 iteration: the injected footprint's on-demand run validated in 475 s
 and read 33,650 packets back in 388 s.
+
+That suite was the acceptance test of the rebuilt foundation, and it
+became a verdict after every run. At run 298's size (7,091 packet sets,
+2.58 billion forced rows) it costs about 88 hours and its `forced` check
+cannot finish, so the checks are now a toolbox a person uses on request,
+at the depth they choose, typically on a test run; nothing schedules it,
+and the account after every run is `rapidpipe run account` (Ben,
+2026-12-09). `scripts/check.py --run <id>` runs any named check, or all
+of them: `lineage`, `counts`, `tables`, `packets`, `reader`, `forced`,
+`delivery` and `bytes`, the scripts' own functions. A check that can be
+sampled examines a deterministic sample by default (packet sets at
+evenly spaced quantiles of their forced rows, published jobs evenly
+within each stage, sent sets evenly in job order), or every item with
+`--full`; `--budget` stops a check between items, or cancels its query,
+after so many seconds. Each check reports its state, how many items it
+examined of how many in scope, its first counter-example and its
+seconds. The states are distinct: `passed` (every item in scope),
+`sample passed`, `failed`, `not completed` (a budget or an error stopped
+it) and `not applicable` (nothing to examine): a check that examined
+nothing never reads as passed. There is no overall verdict word; the
+exit status is 1 on a failure and 2 when a check did not complete.
+`forced` holds every row it compares in memory, about 600 bytes a row,
+so by default it examines one set with its recorded predecessors and
+refuses `--full` above 20 million rows. Two pieces were cut: the
+validation script's embedded serial call of the reader, which the
+reader step ran again, and the `catalog` check, which under
+`alert_catalog = "xsources"` examined no row and passed. Nothing yet
+checks the contract of the `xobjects` and `xmemberships` catalog.
+`--twice A,B` stays in `validate_run.py`: it needs two executions of
+one key made for it. `check_run.sh` is kept for its callers, not for
+production runs.
 
 ## Measurements
 
@@ -2001,12 +2079,28 @@ cold queue.
   normalises against the run's own median, so a uniformly bad run
   passes it and rests on the absolute core and ring bounds alone
   (design gap, read 2026-10-28).
-- No retention or deletion rule. Prefixes are immutable, no task
+- No retention rule. Prefixes are immutable, no task
   deletes anything, scratch cleanup has been a hand-run PR, and the
   custody tiers the specification's scratch lifetime assumed were given
   up without a replacement; over a multi-year survey that is unbounded
   growth with no owner, and `run expire` has none either (design gap,
-  read 2026-10-28).
+  read 2026-10-28). Deletion itself is ruled: it is by dataset, never
+  by run, an administrator's deliberate act by hand (Ben, 2026-12-09).
+  A dataset is a closed world: its runs share its objects, references
+  and intake, later runs point at earlier runs' rows, and the schema
+  has no cascades, so nothing deletes a run. The pipeline repository's
+  `scripts/delete_dataset.py` lists a dataset's runs, the rows it holds
+  per table and its runs' output prefixes, finding every table's rows of
+  the dataset from the catalog and refusing, by name, a table it cannot
+  classify or a row of another dataset that names one of them. With
+  `--sql FILE --confirm NAME` it writes their removal as one SQL
+  transaction, which `rapidctl db apply` runs on the database host as
+  the schema's owner (the [tool](tool) page has the steps); the
+  transaction locks the dataset's rows, stops if the dataset has changed
+  since the plan, checks the foreign keys again and drops a child table
+  only if it still holds the dataset's rows alone. `--execute` runs the
+  same statements on an owner's connection. It prints the prefixes for
+  the administrator to delete by hand and deletes no file.
 - Arrival from the mission is not designed. The loop lists a source
   root on S3; the SOC or MAST delivery manifest, its completeness
   signal, what wakes the loop on new data and the service identity

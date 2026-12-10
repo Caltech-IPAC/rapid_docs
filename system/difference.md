@@ -340,8 +340,11 @@ wherever on the image that is. It reads the dataset's objects in those
 fields and their neighbours in one short query, the objects every
 published difference job of the dataset has founded there, of any run
 ({ref}`ruling <decision-objects-across-runs>`), and records that
-read exactly: one `objects` input per (field, founding job) it saw, in
-the manifest's `reads`, which the publisher writes to `job_inputs`.
+read exactly: one `objects` input per founding job it saw, keyed by the
+dataset, however many fields that job's objects were read in, in the
+manifest's `reads`, which the publisher writes to `job_inputs`
+({ref}`ruling <decision-catalog-reads-by-job>`). The xobjects read is
+recorded the same way, as `xobjects` inputs.
 This is the one input read at execution rather than named at launch.
 It then runs `dev`'s first crossmatch pass in memory over every
 accepted source: a source matches every object within `match_radius`,
@@ -360,11 +363,18 @@ transaction-scoped locks on the dataset and each of those fields, taken all
 at once or none in one statement that never waits (when one is held the
 publisher rolls back and tries again), the publisher reads the objects
 founded since the job's read in those fields, by jobs not in its
-recorded read, of any run. Two jobs founding either side of a boundary,
+recorded read, of any run. It finds those jobs in `job_fields`, which
+records the fields each job's rows went to, and reads only their
+objects, so the read's work follows what was founded since the job's
+read and not the fields' whole catalog
+({ref}`ruling <decision-publish-lock>`). Two jobs founding either side of a boundary,
 or of two runs at one star, share a lock, so they serialise, and no lock cycle can form. A founded object within the radius of one of them is
 not inserted; its memberships go to that object, each one whose source
 is within the radius of it, rebased to its origin. The manifest records
-the outcome as `reconcile`. Two epochs of one field in flight at once
+the outcome as `reconcile`. A job that founded no object has nothing to
+reconcile: its memberships are onto objects already published, so the
+publisher takes no lock for that catalog and reads nothing, and
+`reconcile` records `objects_between` as null. Two epochs of one field in flight at once
 therefore publish one object per star, whichever finishes first giving
 it its id. A membership onto an object the job read is kept as matched;
 a source that a job in flight founded nearby is not added to it, as a

@@ -134,16 +134,21 @@ the settings or the image change ([datasets](datasets)).
    and later passes the intakes, the reference, the difference and the
    packet. The sample drained in 9 to 15 minutes (runs 86, 87, 90 and 97, 2026-10-24).
 
-6. **Check the run.**
+6. **Check the run.** The account after every run is `rapidpipe run
+   account`. For a closer look, on request:
 
    ```sh
-   scripts/check_run.sh --run $RUN
+   python scripts/check.py --run $RUN
    ```
 
-   The script prints one line, `Check run N: CLEAN validate 6/6 <s> s
-   reader 1/1 <s> s consumer M/M <s> s` (each check followed by its
-   seconds), and exits 0. Any failure prints `FAIL`
-   and exits non-zero.
+   It prints one line per check, `<name>: <state>, <examined> of <in
+   scope> <unit>, <s> s`, the state `passed`, `sample passed`,
+   `failed` (with its first counter-example), `not completed` or `not
+   applicable`, and exits 1 on a failure, 2 when a check did not
+   complete. `--list` gives each check's contract and cost, `--only`
+   chooses checks, `--sample K` or `--full` the size and `--budget S`
+   each check's seconds. `scripts/check_run.sh`, the October
+   acceptance suite, is not run after production runs.
 7. **Close the test.** A test's dataset is live only while it runs
    (Ben, 2026-10-30): once the run is checked, close its live
    binding, the `live` id `run show` prints, so a loop started on it by
@@ -216,13 +221,58 @@ The unit's main process must then be the loop itself (`exec` it from a
 wrapper script). `systemctl stop` sends SIGTERM and ends the loop at
 once, which is not a drain.
 
+## The run's account
+
+A loop whose pass drains, on its own or on request, prints the run's
+account as its last line on stdout, `{"account": ...}`, the same JSON
+`rapidpipe run account --run N` prints ([tool](tool.md)), so no person has
+to remember to ask for it. The account is read from the database alone:
+the run's jobs by stage and state with their failures grouped, what each
+L2 file the run took in became and what each of its differences' packet
+set became, its packet sets sent, held by the gate, inside their send
+window and unsent past it, its quality medians beside its dataset's
+five most recent earlier runs with a published job (named under
+`compared_with`, so the read does not grow with the history of a dataset
+such as `flight`), and the input versions it saw. It informs one decision,
+whether someone in operations needs to look at the run, and gives no
+verdict on the products' content (Ben, 2026-12-09: the account is the one
+routine check after a run, in place of `check_run.sh`'s per-run suite).
+
+The loop's own exit code is unchanged by it: an account that cannot be
+read, for any reason, is one line on stderr saying why, and the loop exits
+as it would without it. The account's exit codes,
+for `run account`: 1 when its `attention` names a reason a person should
+look (a failed job, a binding refused under the live run, a packet set
+unsent past its send window, an L2 file or a difference unaccounted for),
+else 2 while work is
+outstanding (a job launched or running, a set inside its send window), so
+a caller asks again later, else 0. A packet job sends and stamps its own
+set, so a set is inside its window only when that send did not happen;
+a loop that drains then gives 2, and `run account` asked again once the
+window has passed gives the settled answer.
+
+A run that is not live publishes its rows unbound, which is what such a
+run is for, so the account reports `live` and counts its jobs published
+unbound for that reason alone as `unbound`, apart from failures and out of
+`attention`. The loop itself still counts them among `failed` and exits 1.
+
+An L2 file with no difference is not an error when the database explains
+it: a reference epoch (before `[reference.selection] before_mjd`), no
+reference for its field and filter, or a reference job pending or failed.
+One with an official reference, no difference job and nothing of the run
+pending counts as `no_difference` without being called an error, since a
+loop's `--mjd` or `--dates` window keeps a row from its difference and is
+recorded nowhere. A published difference always gets a packet set (an
+empty one when it has no trigger), so one with none and nothing pending
+is `unaccounted`.
+
 ## The selection
 
 ```
 rapidpipe loop --run <id> [--filters F146,...] [--scas 8,...] [--pointings VVV_EEEE,...] \
     [--passes 1,2,3] [--exposures PREFIX,...] [--programs 1049,...] [--stems STEM,...] \
     [--mjd LO-HI | --dates YYYY-MM-DD..YYYY-MM-DD] \
-    --job-definition <name:revision> [--job-queue <queue>] [--max-intake 100] [--interval 120] [--once]
+    --job-definition <name:revision> [--job-queue <queue>] [--max-intake 25] [--interval 30] [--once]
 rapidpipe loop --run <id> [selection] --local [--stage NAME]
 rapidpipe loop --run <id> [selection] --dry-run [--stage NAME]
 ```
@@ -430,17 +480,23 @@ Its order:
    send: a packet job sends its own set as its last act. The recovery
    sweep for a set whose job died before its acknowledgements is
    `rapidpipe publish --run`, run beside the loop as its own process: it
-   sends the official, unstamped sets whose jobs ended more than
-   `SETTLE_S` (3,660 s) ago and the quality gate does not hold
+   sends the official, unstamped sets whose Batch job has ended, or,
+   where Batch cannot say, whose jobs ended more than `SETTLE_S`
+   (3,660 s) ago, and that the quality gate does not hold
    ([foundation](foundation), Publication to Kafka), and reports the sets
-   still inside that window as `waiting`, those the gate holds as `held`,
-   and as `late` the run's sets stamped more than that window after
-   their job ended: sent by a sweep, not by their own job.
+   still their container's to send that the gate would send as
+   `waiting`, those the gate holds as `held`, and as `late` the run's
+   sets stamped more than `SETTLE_S` after their job ended, a lower
+   bound on those a sweep sent.
 
 A pass submits at most the run's `[batch] max_submissions_per_pass`
-(1,000), in stage order, and reports the rest as `deferred`: the
+(250), in stage order, and reports the rest as `deferred`: the
 breadth night's 3,456 intakes submitted at once throttled the parameter
-store and 1,448 failed. With `--job-queue` the submissions go to that
+store and 1,448 failed. The number goes with the interval: 250 every
+30 s is the 1,000 every 120 s it was until 2026-12-09, and
+`--max-intake`'s default of 25 is likewise the 100 it was. Both rates
+are from that one night and are to be re-derived from the next large
+run. With `--job-queue` the submissions go to that
 queue; a run whose `[batch.spot]` names a Spot queue sends each stage's
 backlog there under the four rules of
 [Spot, a probe](foundation) and reports `queues` and `attempts`.
@@ -503,6 +559,9 @@ one JSON line: submitted and pending per stage, failed, held, new,
 admitted, listed, packets and sets produced, the reconcile's counts,
 drained, its time and the selection. The next pass starts `--interval`
 seconds after the last one started, or at once if the pass ran longer.
+The default is 30 s (120 s until 2026-12-09): a stage's jobs are planned
+on the pass after their input publishes, so the interval is the wait at
+each hand-off between stages, three of them from intake to packet.
 
 ## The reference bound
 
