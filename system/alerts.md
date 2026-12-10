@@ -18,7 +18,7 @@ backward-incompatible ways.
 An alert is produced for every kept detection on a published difference
 image, provided that its SourceExtractor flags are clean and it is
 associated with an object (see
-[Image Differencing](difference.md#detection)). Detections of both signs
+[Source Detection and Photometry](detection.md#detection)). Detections of both signs
 qualify, i.e., a source that has brightened relative to the reference
 image and a source that has faded. A detection that matches more than
 one object is assigned to the object with the lowest identifier.
@@ -55,7 +55,7 @@ An alert consists of the following:
   covered it, and flux statistics in each filter.
 - **Forced photometry** (`prvDiaForcedSources`): PSF-fit photometry at
   the object position on every science image from the previous 30 days
-  that covers it (see [Photometry](photometry.md#forced-photometry)).
+  that covers it (see [Forced Photometry](forced-photometry)).
 - **Image cutouts**: three cutouts of 129 x 129 pixels (approximately
   14 arcsec), centered on the detection, from the difference image, the
   background-subtracted science image, and the resampled, gain-matched

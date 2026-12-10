@@ -196,8 +196,9 @@ on anything outside it.
 On this branch `system/` describes the science of the pipeline for one
 dataset of flight images, one page per step: `intake.md`,
 `reference.md` (with the reference PSF), `difference.md` (with the
-science PSF, detection, association and the quality checks),
-`photometry.md` and `alerts.md` (with the packet's field tables).
+science PSF and the quality checks), `detection.md` (with detection
+photometry, the real/bogus score, association and the flux scale),
+`forced-photometry.md` and `alerts.md` (with the packet's field tables).
 `index.md`'s table is the map: its Covers column names what each page
 owns, and a page's own content should not drift from that line.
 

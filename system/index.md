@@ -20,7 +20,7 @@ Each science image is processed in the following four steps:
    image
 3. [**Image differencing:**](difference) The reference image is subtracted from the
    science image
-4. [**Source Detection**](photometry) sources are detected on the difference image and photometry measured. Detections across multiple epochs and filters at the same sky position are associated with a single object.
+4. [**Source Detection**](detection) sources are detected on the difference image and photometry measured. Detections across multiple epochs and filters at the same sky position are associated with a single object.
 5. [**Alert production:**](alerts) Each detection is packaged with the history of
    its object, forced photometry, image cutouts and catalog
    cross-matches, and is sent to the alert stream.
@@ -31,6 +31,7 @@ Each science image is processed in the following four steps:
 intake
 reference
 difference
-photometry
+detection
 alerts
+forced-photometry
 ```

@@ -95,7 +95,7 @@ Each alert is also sent to the alert stream as one message.
 The fluxes in the alert packets are in nJy, each calibrated with its
 own image's AB zero point (the magnitude of 1 DN/s) and the value of
 the image's pixel area map at the source
-([Photometry](../system/photometry)). The catalogs keep instrumental
+([Source Detection and Photometry](../system/detection.md#flux-scale)). The catalogs keep instrumental
 fluxes, in DN/s.
 
 Images and catalogs carry the pipeline's own identifiers beside the
