@@ -34,4 +34,5 @@ difference
 detection
 alerts
 forced-photometry
+injected-sources
 ```
