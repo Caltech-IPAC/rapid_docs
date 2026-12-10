@@ -2,10 +2,12 @@
 
 **Status: DRAFT**
 
-RAPID produces alerts for source detections on difference images. Each
+RAPID produces alerts for sources detected on difference images. Each
 alert reports a single detection on a single difference image, together
 with the information known about its associated object at the time the
 alert is produced.
+All alert records produced by a science image are recorded in a single Apache Avro file.
+Individual records will be published via a Kafka stream.
 
 ```{warning}
 The RAPID alert schema is under development. The records, field names,
@@ -15,20 +17,11 @@ backward-incompatible ways.
 
 ## What Raises an Alert
 
-An alert is produced for every kept detection on a published difference
-image, provided that its SourceExtractor flags are clean and it is
-associated with an object (see
-[Source Detection and Photometry](detection.md#detection)). Detections of both signs
-qualify, i.e., a source that has brightened relative to the reference
-image and a source that has faded. A detection that matches more than
-one object is assigned to the object with the lowest identifier.
+An alert is produced for every detection (positive and negative) that passes the [photometry filters](detections.md#detections), has no SourceExtractor flags, and does not have any [fatal InfoBits](../reference.quality.md).
+Alerts are limited to the top 2000 signal-to-noise sources.
+A detection that matches more than one object is assigned to the object
+which was detected first.
 
-A maximum of 2,000 alerts are produced per difference image. If there
-are more candidates than this, the candidates with the highest absolute
-signal-to-noise ratio are kept.
-
-Note that no alerts are sent for a difference image that fails its
-quality checks (see [Image Differencing](difference.md#quality-checks)).
 
 ## Best Information at the Time
 
@@ -36,9 +29,7 @@ An alert contains the best information available at the time it is
 produced, with promptness favored over completeness. The history in an
 alert consists of the detections known at that time that were acquired
 before the triggering detection. Observations do not necessarily arrive
-in time order, and alert production does not wait for them. A science
-image that arrives late is included in the alerts issued after its
-arrival, but not in those already sent.
+in time order, and alert production does not wait for them.
 
 ## What an Alert Carries
 
@@ -49,12 +40,12 @@ An alert consists of the following:
   detection, along with the Roman observation identifiers of its
   exposure.
 - **Previous detections** (`prvDiaSources`): the other detections of
-  the object in the 365.25 days before the triggering detection.
-- **Object** (`diaObject`): the founding and mean positions of the
+  the object before the triggering detection.
+- **Object** (`diaObject`): the original and mean positions of the
   object, the number of detections, the number of science images that
   covered it, and flux statistics in each filter.
 - **Forced photometry** (`prvDiaForcedSources`): PSF-fit photometry at
-  the object position on every science image from the previous 30 days
+  the object position on every science image
   that covers it (see [Forced Photometry](forced-photometry)).
 - **Image cutouts**: three cutouts of 129 x 129 pixels (approximately
   14 arcsec), centered on the detection, from the difference image, the
@@ -69,28 +60,15 @@ An alert consists of the following:
   | Match | Catalog | Search radius |
   |---|---|---|
   | `gaiaMatches` | Gaia DR3, with positions propagated to the epoch of the detection using proper motion | 1 arcsec |
-  | `refStarMatches`, `refGalaxyMatches` | SourceExtractor catalog of the reference image, split by star/galaxy classification | 5 arcsec |
-  | `nedMatches` | NED | 10 arcsec |
+  | `refStarMatches`, `refGalaxyMatches` | SourceExtractor catalog of the RAPID reference image, split by star/galaxy classification (currently based on Class Star) | 5 arcsec |
+  | `nedMatches` | NASA/IPAC Extragalactic Database (NED) | 10 arcsec |
   | `lvsMatches` | NED Local Volume Sample (LVS), with distances, sizes, star-formation rates and stellar masses | 30 arcsec |
   | `ssMatches` | Known solar-system objects, from JPL Small-Body Database (SBDB) orbits predicted at the mid-exposure time | approximately 7 arcsec |
 
-  Each match array is null when the match could not be run, empty when
-  no catalog object lies within the search radius, or contains the
-  nearest matches. A full array of three means that the neighborhood may extend
-  beyond what is reported.
 
-  Note that Gaia reaches a G magnitude of approximately 21, and so most
-  detections have no Gaia match. The match serves as a known-star
-  veto and a variable-star tag. In the Galactic bulge, the
-  chance-coincidence rate at 1 arcsec is approximately 0.3 per
-  detection, and so a cut on the separation is recommended there.
-
-All fluxes are in units of nJy, and each is accompanied by the zero
-point and pixel-area factor that were used. The triggering detection
-also includes `firstRefMjd` and `lastRefMjd`, which are the earliest and
-latest exposures in its reference image that cover its position, so that
-the user can assess whether light from the object itself may be included
-in the reference image.
+```{Note}
+In the Galactic bulge, the chance-coincidence rate at 1 arcsec is approximately 0.3 per detection, and so a cut on the separation is recommended there.
+  ```
 
 ## The Alert Packet
 
@@ -103,24 +81,12 @@ field marked "yes" is still null where its definition says so, e.g., for
 a match that was not run.
 
 Please note the following about the tables:
-
-- `psfFitFlags` is the flag bitmask from the PSF fit. It is 0 when the
-  fit did not return a flux, in which case `psfFlux` and `psfFluxErr`
-  contain the flux in the aperture of 3 pixels in diameter.
-- `xErr`, `yErr`, `raErr` and `decErr` are null for detections stored
-  before these quantities were recorded.
-- `prvDiaSources` and `prvDiaForcedSources` are null, not empty, when
-  there is nothing to report.
-- `firstDiaSourceMjd` and `lastDiaSourceMjd` are computed over the
-  triggering detection and `prvDiaSources`, i.e., the 365.25-day
-  window, and are exposure start times. `nDiaSources` and the flux
-  statistics cover the whole history of the object.
-- A negative detection enters the `<band>PsfFlux` statistics of its
-  object with a negative sign.
 - `nDiaSources` is the number of detections of the object up to and
-  including the triggering detection.
+  including the triggering detection over the full detection history.
 - The `x` and `y` of a detection are the SourceExtractor windowed
   position, zero-based.
+- All fluxes are in units of nJy, and each is accompanied by the zero
+point and pixel-area factor that were used.
 
 ### The `alert` Record
 
