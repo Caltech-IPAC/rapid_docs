@@ -5,7 +5,7 @@
 In the image-differencing step, the reference image for a given sky tile
 is subtracted from a science image. Each science image is associated with the sky
 tile closest to the center of the image. That sky tile is used to select the reference frame.
-There are difference-image products (see [products](../reference/products.md)) from two different methods, SFFT and ZOGY. Only the SFFT difference image is used for source detection
+There are difference-image products (see [products](products.md)) from two different methods, SFFT and ZOGY. Only the SFFT difference image is used for source detection
 and alert production.
 
 ## The Science PSF

@@ -1,18 +1,18 @@
-# Reference
+# Additional Info
 
 - [The alert packet](../system/alerts.md#the-alert-packet): every field of schema 00.09, with its type and meaning
-- [Products and formats](products): what each step makes and in what format
 - [Quality flags](quality): the InfoBits on each reference and difference image, and the checks that hold alerts back
 - [Sky tiling](tiling): the fields the sky is divided into, and the HEALPix indexes beside them
 - [Acronyms](acronyms)
 - [Access](access): what RAPID has published about access to its outputs
+- [Injected sources](injected-sources): how artificial sources are used to test the pipeline
 
 ```{toctree}
 :hidden:
 
-products
 quality
 tiling
 acronyms
 access
+injected-sources
 ```

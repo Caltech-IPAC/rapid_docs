@@ -12,7 +12,7 @@ with injected sources are not a standard data product.
 The sources are added to copies of the calibrated L2 science images
 before the intake step. Each source is rendered from the oversampled
 science-image PSF for the filter and SCA of the image (see
-[Source Detection and Photometry](detection.md#the-oversampled-psf)),
+[Source Detection and Photometry](../system/detection.md#the-oversampled-psf)),
 at its own position within the pixel.
 
 The sources are taken from a catalog that gives each one a sky position

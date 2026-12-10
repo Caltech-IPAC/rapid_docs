@@ -1,5 +1,7 @@
 # Products and Formats
 
+**Status: DRAFT**
+
 The products written by each step of the RAPID pipeline are listed in
 the tables below.
 
@@ -14,16 +16,16 @@ added to the name shown.
 name corresponds to the negative difference image. The equivalent filename
 without `[_negative]` corresponds to the positive difference image.
 - The fluxes in the alert packets are in nJy
-(see [Source Detection and Photometry](../system/detection.md#flux-scale) for more details).
+(see [Source Detection and Photometry](detection.md#flux-scale) for more details).
 - The catalogs are instrumental fluxes in DN/s.
 
 ## Reference
 
-One set for each field and filter ([Reference images](../system/reference)).
+One set for each field and filter ([Reference images](reference)).
 
 | Filename | Description |
 |---|---|
-| `ref/awaicgen_output_mosaic_image.fits` | Reference image: the coadded mosaic, 9,100 pixels square at 0.11 arcsec per pixel, north up, centered on the field's [tile](tiling) |
+| `ref/awaicgen_output_mosaic_image.fits` | Reference image: the coadded mosaic, 9,100 pixels square at 0.11 arcsec per pixel, north up, centered on the field's [tile](../reference/tiling) |
 | `ref/awaicgen_output_mosaic_cov_map.fits` | Coverage map of the reference image: the number of input images at each pixel |
 | `ref/awaicgen_output_mosaic_uncert_image.fits` | Uncertainty image of the reference image |
 | `ref/awaicgen_output_mosaic_refimsexcat.txt` | SourceExtractor catalog of the reference image, with AB magnitudes on the mosaic's zero point |
@@ -32,7 +34,7 @@ One set for each field and filter ([Reference images](../system/reference)).
 | `ref/refimage_psfcat_finder.txt` | PhotUtils star-finder catalog of the reference image, as space-delimited text |
 | `ref/refimage_psfcat.parquet` | The PSF-fit photometry and star-finder catalogs combined, as Parquet |
 | `ref/refimage_psfcat_residual.fits` | Residual image of the PSF fits: the reference image with the fitted sources subtracted |
-| `refimages.parquet` | One row for the reference image: its identifiers, filename, status and quality InfoBits ([Quality flags](quality)) |
+| `refimages.parquet` | One row for the reference image: its identifiers, filename, status and quality InfoBits ([Quality flags](../reference/quality)) |
 | `refimimages.parquet` | The input images of the reference image, one row for each |
 | `refimcatalogs.parquet` | The catalogs of the reference image, one row for each: the SourceExtractor catalog and, when it was made, the PSF-fit catalog |
 | `refimmeta.parquet` | One row of measurements of the reference image |
@@ -41,7 +43,7 @@ One set for each field and filter ([Reference images](../system/reference)).
 ## Difference
 
 One set for each science image that is differenced
-([Image differencing](../system/difference)). SFFT's files are the
+([Image differencing](difference)). SFFT's files are the
 published difference and the ones alerts are made from. ZOGY's files
 are diagnostics.
 
@@ -78,7 +80,7 @@ are diagnostics.
 | `diff/zogy_diffimage_masked_psfcat_finder[_negative].txt` | PhotUtils star-finder catalog of the ZOGY difference image |
 | `diff/zogy_diffimage_masked_psfcat[_negative].parquet` | PSF-fit catalog of the ZOGY difference image, as Parquet |
 | `diff/zogy_diffimage_masked_psfcat_residual[_negative].fits` | Residual image of the PSF fits on the ZOGY difference image |
-| `diffimages.parquet` | One row for the SFFT difference image: its identifiers, filename and quality InfoBits ([Quality flags](quality)) |
+| `diffimages.parquet` | One row for the SFFT difference image: its identifiers, filename and quality InfoBits ([Quality flags](../reference/quality)) |
 | `diffimmeta.parquet` | One row of measurements of the difference image, with the metrics of its quality checks |
 | `xsources.parquet` | The kept detections from the SFFT positive and negative SourceExtractor catalogs, with the pixel statistics, PSF-fit photometry and real/bogus score of each: the detections alerts are made from |
 | `xobjects.parquet` | The objects founded by the detections of this difference image |
@@ -94,13 +96,13 @@ could be made.
 ## Packet
 
 One set for each difference image for which alert packets are made
-([Alerts](../system/alerts)). The set is written whether or not the
+([Alerts](alerts)). The set is written whether or not the
 difference image passes the quality checks that withhold its alerts from
 the alert stream.
 
 | Filename | Description |
 |---|---|
-| `packets/<rapid exposure ID>-<SCA>-<filter ID>.avro` | The alert packets of the difference image, in one Avro file, schema 00.09 ([fields](../system/alerts.md#the-alert-packet)) |
+| `packets/<rapid exposure ID>-<SCA>-<filter ID>.avro` | The alert packets of the difference image, in one Avro file, schema 00.09 ([fields](alerts.md#the-alert-packet)) |
 | `packets.parquet` | Index of the packets: where each one lies in the Avro file |
 | `forced.parquet` | The forced photometry the packets carry |
 | `external.parquet` | The Gaia, NED, NED-LVS and solar-system matches the packets carry |

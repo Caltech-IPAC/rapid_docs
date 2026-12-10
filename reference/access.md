@@ -1,7 +1,7 @@
 # Access
 
 RAPID's outputs are public, for the whole time-domain astronomy
-community. The pipeline's [products](products) are written to a public bucket.
+community. The pipeline's [products](../system/products) are written to a public bucket.
 During commissioning and early science operations, it is recommended that users
 develop workflows and base scientific analysis on data in the Roman Rally Bucket.
 
