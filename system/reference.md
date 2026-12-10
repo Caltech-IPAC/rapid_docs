@@ -99,9 +99,9 @@ catalog is used to cross match alerts to stars and galaxies (see [Alerts](alerts
 
 ## Reference-Image PSF
 
-The reference-image PSF is precomputed from on-orbit data, with one PSF per filter. It is angle averaged to represent the combination of images taken at
-different roll angles which are coadded to replicate `awaicgen`'s resampling.
-It is used for the PSF-fit
+The reference-image PSF is precomputed from on-orbit data, with one PSF per filter and SCA.
+This is currently the same as the phase-averaged science PSF described in the
+[image-differencing](difference.md). It is used for the PSF-fit
 catalog of the reference image, and it is the reference-image PSF that
 is input to the image-differencing methods.
 
