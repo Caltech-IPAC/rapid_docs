@@ -272,7 +272,7 @@ is `unaccounted`.
 rapidpipe loop --run <id> [--filters F146,...] [--scas 8,...] [--pointings VVV_EEEE,...] \
     [--passes 1,2,3] [--exposures PREFIX,...] [--programs 1049,...] [--stems STEM,...] \
     [--mjd LO-HI | --dates YYYY-MM-DD..YYYY-MM-DD] \
-    --job-definition <name:revision> [--job-queue <queue>] [--max-intake 25] [--interval 30] [--once]
+    --job-definition <name:revision> [--job-queue <queue>] [--max-intake 125] [--interval 30] [--once]
 rapidpipe loop --run <id> [selection] --local [--stage NAME]
 rapidpipe loop --run <id> [selection] --dry-run [--stage NAME]
 ```
@@ -493,10 +493,15 @@ A pass submits at most the run's `[batch] max_submissions_per_pass`
 (250), in stage order, and reports the rest as `deferred`: the
 breadth night's 3,456 intakes submitted at once throttled the parameter
 store and 1,448 failed. The number goes with the interval: 250 every
-30 s is the 1,000 every 120 s it was until 2026-12-09, and
-`--max-intake`'s default of 25 is likewise the 100 it was. Both rates
-are from that one night and are to be re-derived from the next large
-run. With `--job-queue` the submissions go to that
+30 s is the 1,000 every 120 s it was until 2026-12-09. `--max-intake`'s
+default is 125 since 2026-12-11 (25 before, the 100 every 120 s of that
+night): a job no longer reads the parameter store as it starts, and 125
+is what every large run since 2026-12-09 was given by hand (the two
+Kepler sets of 14,073 files and the three Rally sets), half of a pass's
+250 submissions, so the later stages keep the other half. Neither number
+is measured against what now limits a pass, the loop submitting one job
+at a time; both are to be re-derived from the next large run's log of
+pass seconds against submissions. With `--job-queue` the submissions go to that
 queue; a run whose `[batch.spot]` names a Spot queue sends each stage's
 backlog there under the four rules of
 [Spot, a probe](foundation) and reports `queues` and `attempts`.
