@@ -1,5 +1,7 @@
 # Alerts
 
+**Status: current**
+
 RAPID produces alerts for sources detected on difference images. Each
 alert reports a single detection (called a Source in the pipeline) on a single difference image, together
 with the information known about its associated Object (the true astrophysical transient) at the time the
@@ -249,7 +251,7 @@ Known solar system object predicted near the triggering source.
 | `dec` | double | yes | Predicted declination of the object at midpointMjd; ICRS [deg] |
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the object, East of North [deg] |
-| `predVMag` | float, nullable | yes | Predicted V-band magnitude from MPC H/G (null=no catalogued H) [mag]. (Computed from the object's catalogued H and G, not measured on the image.) |
+| `predVMag` | float, nullable | yes | Predicted V-band magnitude from MPC H/G (null=no catalogued H) [mag]. (Computed from the object's catalogued H and G, not measured on the image. H and G come from JPL's Small-Body Database, as the orbits do; the designations are the MPC's.) |
 
 ### The `refMatch` Record
 
