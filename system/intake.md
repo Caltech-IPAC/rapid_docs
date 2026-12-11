@@ -1,6 +1,6 @@
 # Intake
 
-**Status: DRAFT**
+**Status: current**
 
 The intake step prepares a calibrated Roman science image for the
 downstream pipeline steps. Pixels flagged as unusable by the

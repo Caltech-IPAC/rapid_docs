@@ -1,6 +1,6 @@
 # Source Detection and Photometry
 
-**Status: DRAFT**
+**Status: current**
 
 Sources are detected on the SFFT difference image of each science image
 (see [Image Differencing](difference)). Each detection is measured and

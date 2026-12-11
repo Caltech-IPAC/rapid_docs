@@ -1,6 +1,6 @@
 # Products and Formats
 
-**Status: DRAFT**
+**Status: current**
 
 The products written by each step of the RAPID pipeline are listed in
 the tables below.

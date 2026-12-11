@@ -1,6 +1,6 @@
 # Injected Sources
 
-**Status: DRAFT**
+**Status: current**
 
 Source injection is used to test the RAPID pipeline. Artificial point
 sources of known position and brightness are added to science images,

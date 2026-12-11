@@ -1,6 +1,6 @@
 # Reference Images
 
-**Status: DRAFT**
+**Status: current**
 
 A reference image is
 the coadd that is subtracted from a science image. One reference image

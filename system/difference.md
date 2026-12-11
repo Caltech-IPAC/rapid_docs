@@ -1,6 +1,6 @@
 # Image Differencing
 
-**Status: DRAFT**
+**Status: current**
 
 In the image-differencing step, the reference image for a given sky tile
 is subtracted from a science image. Each science image is associated with the sky
