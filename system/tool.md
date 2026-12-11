@@ -117,7 +117,13 @@ checkout on `PYTHONPATH`. It reads:
   (default `rapid`);
 - the database: the `PG*` variables when set, else `RAPID_DB_SECRET_ID`
   for the credential, else the SSM parameter tree `RAPID_PARAMETER_PATH`
-  names (`rapidpipe/db/connection.py`);
+  names (`rapidpipe/db/connection.py`); a job on Batch has the first two
+  from its job definition and reads no parameter;
+- `RAPIDPIPE_REFERENCES_BUCKET` and `RAPIDPIPE_MODEL_BUCKET`: the
+  deployment's buckets for the reference store and the real-bogus model,
+  set by the job definition; elsewhere the parameters the settings name
+  are read ([foundation](foundation), A job on Batch reads no parameter
+  store);
 - `RAPIDPIPE_LOG_LEVEL`, which overrides the log level.
 
 A production run is a scratch run with two of these changed and nothing
@@ -127,8 +133,9 @@ production run left on a scratch root fails at its first job's upload.
 `--job-definition` is `rapid-pipeline-production:P`, by its number, `P`
 the revision `aws batch describe-job-definitions --job-definition-name
 rapid-pipeline-production --status ACTIVE` prints. No model override is
-needed: the pipeline reads the real-bogus model's bucket from the
-parameter `/rapid/pipeline/s3/inputs-bucket`, so a production run sets no
+needed: a job is given the real-bogus model's bucket by its job
+definition (`RAPIDPIPE_MODEL_BUCKET`, the value of the parameter
+`/rapid/pipeline/s3/inputs-bucket`), so a production run sets no
 `difference.rubrat.model_prefix`. Production moves only by
 `rapidctl pipeline promote sha256:<digest>` of a build a scratch run has
 checked, which any Operator runs from an Operator host
