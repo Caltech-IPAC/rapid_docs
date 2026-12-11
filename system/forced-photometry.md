@@ -1,5 +1,7 @@
 # Forced Photometry
 
+**Status: current**
+
 In the current pipeline version, forced photometry for each Object will be available only through alert records.
 The RAPID team is also in the planning stages of a community tool that will deliver forced photometry upon request (release date TBD).
 
