@@ -1,6 +1,9 @@
 # Forced Photometry
 
-**Status: DRAFT**
+In the current pipeline version, forced photometry for each Object will be available only through alert records.
+The RAPID team is also in the planning stages of a community tool that will deliver forced photometry upon request (release date TBD).
+
+## In the alert packet
 
 Forced photometry is measured at the fixed position of an object on
 every science image that covers it, regardless of whether a source was
@@ -10,9 +13,7 @@ in the alert packet (see [Alerts](alerts)).
 For each object for which an alert is produced, PSF-fit photometry is
 computed at the original position of the object (see
 [Source Detection and Photometry](detection.md#objects)),
-on every differenced science image whose footprint contains that position.
-No measurement is made on an image where
-the position is within 12 pixels of the image edge. There is one record
+on every differenced science image whose footprint contains that position. There is one record
 per science image, with two fluxes:
 
 - The flux on the **difference image**, computed with the
@@ -24,10 +25,12 @@ per science image, with two fluxes:
   from an uncertainty image.
 
 Both fits use the oversampled science-image PSF (see
-[Source Detection and Photometry](detection.md#the-oversampled-psf)). Note that the
-difference-image PSF is the same as the science-image PSF, because SFFT
-is run without cross-convolution.
-
+[Source Detection and Photometry](detection.md#the-oversampled-psf)).
 The fluxes are reported in units of nJy, on the flux scale described in
 [Source Detection and Photometry](detection.md#flux-scale).
+In version 00.10, forced photometry matches are restricted to a windowof 30 days from the triggering source detection.
+
+## Forced photometry tool
+
+Stay tuned for more details!
 
