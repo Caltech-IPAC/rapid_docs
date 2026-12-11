@@ -1068,11 +1068,27 @@ loses its binding before it is stamped is not offered.
 
 The cluster's bootstrap servers, the topic and the largest request the
 producer may send are named in the settings file's `[kafka]` table as
-the deployment's parameter names, never their values. On Batch their
-values, and the database's, are in the container's environment, so a
-job reads no parameter store; the connection authenticates with the
-caller's own cloud credentials. The transport is not part of a run's
-recipe.
+the deployment's parameter names, never their values. The launcher reads
+them once and passes their values in each job's environment, where a
+packet job, which sends its own set as its last act, finds them; the
+connection authenticates with the caller's own cloud credentials. The
+transport is not part of a run's recipe.
+
+**A job on Batch reads no parameter store.** Every other value of the
+deployment's that a job needs is in its job definition's environment:
+where the database is and the name of the secret holding its login
+(`PGHOST`, `PGPORT`, `PGDATABASE`, `RAPID_DB_SECRET_ID`), the bucket of
+the reference store and the kernel sets (`RAPIDPIPE_REFERENCES_BUCKET`)
+and the bucket of the real-bogus model (`RAPIDPIPE_MODEL_BUCKET`). The
+account allows 40 parameter reads a second, shared by every caller, and
+thousands of jobs start together; a job that read one as it started was
+throttled twice (3,456 intakes on 2026-10-23, 1,448 of them failed; seven
+of 14,073 on 2026-12-10, each retried). In the definition the values hold
+for every submitter, and a submission's own environment still replaces
+one for a test. A Batch job without a bucket's variable, whose run does
+not name the location in its settings, exits 64 and does not read the
+parameter: a silent fallback is what hid the second case. A person's
+shell, the sweep and the daily supply jobs read the parameters.
 
 `scripts/consume_packets.py --run <id>` is the consumer check. It reads
 only the offset ranges the run's stamped sets recorded, overlapping

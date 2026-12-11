@@ -657,7 +657,11 @@ dataset and one loop each, all six at once:
   the database parameters from the parameter store, which throttled
   them; each job's read now backs off for minutes, with botocore's own
   retry setting, and none failed after. `--max-intake` is the lever on
-  the burst.
+  the burst. Since 2026-12-11 a job reads no parameter as it starts
+  ([foundation](foundation), A job on Batch reads no parameter store),
+  so this cause of the cap is gone for an image and job definition
+  revision made after that date; the caps themselves are unchanged until
+  a large run re-derives them.
 - **Publishing at depth set the pace** while the loop published (until
   rapid PR 680). About 30 packets a second per loop, one set at a time; a pass of 54 sets of about 205 packets took
   about six minutes, so a chain of 13 or 14 advanced one link each six
