@@ -102,7 +102,7 @@ the alert stream.
 
 | Filename | Description |
 |---|---|
-| `packets/<rapid exposure ID>-<SCA>-<filter ID>.avro` | The alert packets of the difference image, in one Avro file, schema 00.09 ([fields](alerts.md#the-alert-packet)) |
+| `packets/<rapid exposure ID>-<SCA>-<filter ID>.avro` | The alert packets of the difference image, in one Avro file, schema 00.10 ([fields](alerts.md#the-alert-packet)) |
 | `packets.parquet` | Index of the packets: where each one lies in the Avro file |
 | `forced.parquet` | The forced photometry the packets carry |
 | `external.parquet` | The Gaia, NED, NED-LVS and solar-system matches the packets carry |
