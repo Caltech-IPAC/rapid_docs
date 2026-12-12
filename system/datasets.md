@@ -24,6 +24,18 @@ comment per key naming the measurement that earned it, and several
 dataset names may use one (every flight trial uses flight's); the
 [foundation](foundation) page states how a run resolves them.
 
+A recipe is an overlay for a run that recurs. It lives under
+`rapidpipe/settings/recipes/`, one TOML file per recipe, and holds every
+key in which its runs differ from the shipped base, so no hand `--set`
+list rides beside it. Its header names what a launch still supplies,
+because each belongs to one run or names a place: the source root, the
+reference bound, the survey, the selection and the imports. Five exist:
+`smoke`, the four-file check of a pipeline image, and `rally-cosmos`,
+`rally-hltds`, `rally-hltds-injected` and `rally-kepler`, each read from
+the stored body of its December 2026 run (352 and 346 to 349).
+`rapidpipe run diff` ([tool](tool)) compares a stored run with a recipe;
+a recipe matches a run when it prints nothing.
+
 | Dataset | Overlay | Survey | Read since |
 |---|---|---|---|
 | SOC simulation r00342, the High Latitude Wide Area Survey | `hlwas-r00342.toml` | HLWAS | 2026-10-22 |
