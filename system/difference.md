@@ -283,6 +283,9 @@ SFFT's published difference image carries `INFOBITS`, its `infobitssci`;
 `DBPID`, its `diffimages.pid`; `JOBID`, the difference job; and
 `BIT00VAL` to `BIT17VAL`, each bit's value with its condition and the
 run's threshold as the comment ({ref}`ruling <decision-infobitssci-gate>`).
+`cdf/infobitssci.txt` lists the same bits in `cdf/infobitsref.txt`'s layout,
+each with its mask value, `2**nn`, and its `[gate]` threshold key in
+place of the threshold; nothing in the pipeline reads it (Russ Laher, 2026-12-15).
 
 The manifest declares these tables:
 
