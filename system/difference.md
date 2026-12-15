@@ -283,6 +283,13 @@ SFFT's published difference image carries `INFOBITS`, its `infobitssci`;
 `DBPID`, its `diffimages.pid`; `JOBID`, the difference job; and
 `BIT00VAL` to `BIT17VAL`, each bit's value with its condition and the
 run's threshold as the comment ({ref}`ruling <decision-infobitssci-gate>`).
+The cards are read from `cdf/infobitssci.txt` in `[difference.paths]
+cfg_path`, the bits in `cdf/infobitsref.txt`'s layout, each with its mask
+value, `2**nn`, and its `[gate]` threshold key in place of the threshold,
+which the run's value replaces; a line whose value is not `2**nn` or that
+names no `[gate]` key fails the job. The gate's hold reasons still name
+the bits from the code's table, which a test holds line for line to the
+file (Russ Laher, 2026-12-15).
 
 The manifest declares these tables:
 
