@@ -263,11 +263,12 @@ reads them:
 | SFFT | `sfftsoln.fits.gz`, `sfftdiffimage_masked_negative.fits.gz`; with `crossconv_flag`, `sfftsoln_cconv.fits.gz`, `sfftdiffimage_dconv_masked_negative.fits.gz` and `sfftdiffimage_cconv_masked[_negative].fits.gz` |
 | ZOGY (when `run_zogy`) | `zogy_diffimage_masked[_negative].fits.gz`, `zogy_diffimage_uncert_masked.fits.gz`, `diffpsf.fits.gz`, `scorrimage_masked[_negative].fits.gz` |
 | naive (when `naive_diffimage_flag`) | `naive_diffimage_masked[_negative].fits.gz`, `naive_diffimage_uncert_masked.fits.gz` |
-| catalogs | each differencer's SExtractor text catalogs, `<detection image>[_negative].txt`; SFFT's and ZOGY's Photutils `*_psfcat[_negative].txt`, `*_psfcat_finder[_negative].txt` and `*_psfcat_residual[_negative].fits.gz` (a sign's three only when its catalog was made) |
+| catalogs | each differencer's SExtractor text catalogs, `<detection image>[_negative].txt`, SFFT's two with their extra columns and each a Parquet copy, `<detection image>[_negative].parquet`; SFFT's and ZOGY's Photutils `*_psfcat[_negative].txt`, `*_psfcat_finder[_negative].txt` and `*_psfcat_residual[_negative].fits.gz` (a sign's three only when its catalog was made) |
 
-The SFFT SExtractor catalogs are as SExtractor wrote them; `dev` writes
-its extra columns into its copies, and here those columns are only in
-`xsources`. Every FITS file is gzipped at level 1 as the intake's are
+The SFFT SExtractor catalogs carry `dev`'s extra columns, appended as
+`dev` appends them, for every source before the `xsources` prefilter,
+and each has a Parquet copy ({ref}`ruling <decision-sfft-catalog-extra-columns>`).
+Every FITS file is gzipped at level 1 as the intake's are
 and its original removed; the `diffimages` row names the `.fits.gz`,
 and its checksum is the MD5 of the gzipped file. Everything `dev` does
 not upload (the input copies, SWarp's weight maps, bkgest's scratch
