@@ -8,11 +8,11 @@ this page stays as the record of the port until the replacement's own page
 supersedes it. Its first section, the alert packet, describes what the
 `packet` stage that replaced it writes today.
 
-## The alert packet, schema 00.10
+## The alert packet, schema 00.11
 
-Each alert is one Avro record of the schema `rapid.v00_10`, version
-`00.10`. The schema files are
-`rapid_alert_packet/schema/00/10/rapid.v00_10.<record>.avsc` in the
+Each alert is one Avro record of the schema `rapid.v00_11`, version
+`00.11`. The schema files are
+`rapid_alert_packet/schema/00/11/rapid.v00_11.<record>.avsc` in the
 pipeline repository, nine records in all, and they are written from one
 source, `rapidpipe/science/alerts/param_registry.py`. The tables below
 are generated from that registry as of 2026-12-08 (the descriptions
@@ -21,7 +21,12 @@ the files and the registry identical. 00.09, which changed only the
 three cutout fields from 00.08 in type
 ({ref}`compressed cutouts <decision-compressed-cutouts>`), was sent to
 the topic from 2026-12-05 and stays as it was; every change from Ben's
-review is in 00.10 ({ref}`ruling <decision-schema-00-10>`). Each
+review is in 00.10 ({ref}`ruling <decision-schema-00-10>`). 00.11
+changes only the solar-system match: `isSSCandidate` and the order of
+`ssMatches` follow each object's orbit uncertainty, and each `ssMatch`
+carries `normSep` and `sigmaAlong`
+({ref}`ruling <decision-ss-match-uncertainty>`); 00.10's files stay as
+they are. Each
 field's meaning is the schema's own `doc` string, with its unit in
 square brackets; the detail a short doc string leaves out is in the list
 below and in comments beside each declaration in the registry.
@@ -67,7 +72,7 @@ Where the code says more than the doc string, or says something else:
   `diaObjectId` is the object's `xaid`, which the database keys together
   with the object's dataset, field and founding job; it is in the
   `diaObject` record alone, as every detection's would be the same.
-  No record carries the dataset in 00.10, until later restructures of
+  No record carries the dataset in 00.10 or 00.11, until later restructures of
   the schema settle where it belongs; `expId` and `diffImageId` are
   unique within a dataset.
 - `nDiaSources` counts the object's detections up to and including the
@@ -98,8 +103,10 @@ Where the code says more than the doc string, or says something else:
   `scienceFlux` in `diaForcedSource` is forced PSF photometry on the
   background-subtracted science image.
 - Each match list holds at most 3 entries (`[packet] <catalog>_max_matches`),
-  nearest first, within a radius set per run; as shipped 7.04 arcsec
-  for `ssMatches` (the cutout's inscribed circle), 5 arcsec for
+  nearest first (`ssMatches` by `normSep`, below), within a radius set
+  per run; as shipped 12 arcsec for `ssMatches` (beyond the 129 pixel
+  cutout's corners, at 10 arcsec, so an object whose orbit uncertainty
+  can put it in the frame is listed), 5 arcsec for
   `refStarMatches` and `refGalaxyMatches` (split at `classStar` 0.5),
   10 arcsec for `nedMatches`, 30 arcsec for `lvsMatches` and 1 arcsec for
   `gaiaMatches`, whose catalog positions are propagated by proper
@@ -112,11 +119,33 @@ Where the code says more than the doc string, or says something else:
   `zFlag` starting with `S` for a secure redshift. `lvsMatches` joins to
   `nedMatches` by `prefName`. Gaia reaches G ~ 21, so most detections
   match nothing, and in the bulge the chance-coincidence rate at 1 arcsec
-  is about 0.3 per detection: cut on `sep`. `isSSCandidate` is true when
-  a known object is predicted within 0.5 arcsec. A Gaia or NED-LVS flag
+  is about 0.3 per detection: cut on `sep`. A Gaia or NED-LVS flag
   (`photVariableFlag`, `nonSingleStar`, `inQsoCandidates`, `inGalaxyCandidates`,
   `duplicatedSource`, `ipdFracMultiPeak`, `zQual`, `diamQual`) is null
   when the catalog copy does not hold it, never false or 0.
+- A solar-system match is judged against an ellipse about the predicted
+  position, aligned with the object's motion on the sky: half-width
+  0.5 arcsec across the motion, and along it
+  `min(sqrt(0.5^2 + (3 sigmaAlong)^2), 3)` arcsec, where `sigmaAlong` is
+  the orbit's 1-sigma position uncertainty along the motion: the
+  object's heliocentric velocity across the line of sight, times the
+  mean anomaly's 1-sigma uncertainty over the mean motion (JPL's
+  `sigma_ma` and `n`), over its distance from Roman. `normSep` is the
+  separation in units of that ellipse,
+  `sqrt((along / A_along)^2 + (across / 0.5)^2)`. The ellipse always
+  contains the 0.5 arcsec circle, so it widens the match only where the
+  orbit needs it; an object JPL gives no uncertainty for, or a day's
+  copy of the orbits written before `sigma_ma` was kept, has
+  `sigmaAlong` null and the 0.5 arcsec circle. `ssMatches` is ordered by
+  `normSep`, most likely first, so an object with a poor orbit can come
+  before a nearer, well-known one; `sep` is on every entry.
+  `isSSCandidate` is true when the source is positive (`isNegative`
+  false) and the first `ssMatch` has `normSep` at most 1: an asteroid in
+  the reference image leaves a negative hole where it was then, which is
+  not the asteroid at the science time. The flag describes its own
+  alert, so two triggers near one prediction may both be candidates. The
+  multiplier, the cap and the radius are `[packet]` settings
+  ({ref}`ruling <decision-ss-match-uncertainty>`).
 - A field copied from a catalog keeps that catalog's column name,
   camelCased, its uncertainty suffix included, so it can be looked up in
   the catalog's own documentation: SExtractor's `MAGERR_AUTO` is
@@ -172,7 +201,7 @@ Top-level alert record.
 | `prvDiaSources` | array of diaSource | yes | Previous detections of the same object |
 | `diaObject` | diaObject | yes | Summary object record |
 | `prvDiaForcedSources` | array of diaForcedSource, nullable | yes | Forced photometry history at the object position |
-| `ssMatches` | array of ssMatch, nullable | when the solar-system match runs | Nearest known solar system objects (null=not run) |
+| `ssMatches` | array of ssMatch, nullable | when the solar-system match runs | Known solar system objects near the source, smallest normSep first (null=not run) |
 | `refStarMatches` | array of refMatch, nullable | yes | Nearest reference-image sources classified as stars (null=not run) |
 | `refGalaxyMatches` | array of refMatch, nullable | yes | Nearest reference-image sources classified as galaxies (null=not run) |
 | `nedMatches` | array of nedMatch, nullable | yes | Nearest NED objects (null=not run) |
@@ -238,7 +267,7 @@ Individual source detection on a difference image.
 | `iyyErr` | float, nullable | no, always null | Uncertainty in iyy (stub) [pixel^2] |
 | `ixyErr` | float, nullable | no, always null | Uncertainty in ixy (stub) [pixel^2] |
 | `psfFitFlags` | long, nullable | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags (null=no PSF fit, 0=none): 1 partial fit region, 2 position outside image, 4 non-positive flux on the image fitted, 8 possible non-convergence, 16 no covariance, 32 position near a bound, 64 no overlap with data, 128 fully masked, 256 too few pixels, 512 non-finite position, 1024 non-finite flux, 2048 non-finite local background, 4096 position outside the fit box, 16384 inside a bright reference source's footprint (RAPID's bit). psfFlux is unreliable with any of 4, 8, 16, 1024 |
-| `isSSCandidate` | boolean, nullable | yes | Known solar system object predicted within 0.5 arcsec (null=not run) |
+| `isSSCandidate` | boolean, nullable | yes | Positive source with a known solar system object within its match ellipse (null=not run) |
 | `firstRefMjd` | double, nullable | yes | Midpoint MJD of the earliest reference-image exposure covering this position (UTC scale) [MJD] |
 | `lastRefMjd` | double, nullable | yes | Midpoint MJD of the latest reference-image exposure covering this position (UTC scale) [MJD] |
 | `refMayContainObject` | boolean, nullable | no, always null | Object's light may be in the reference image based on detection dates (stub) |
@@ -381,6 +410,8 @@ Known solar system object predicted near the triggering source.
 | `sep` | float | yes | Angular separation from the triggering source position [arcsec] |
 | `pa` | float | yes | Position angle from the triggering source to the object, East of North [deg] |
 | `predVMag` | float, nullable | yes | Predicted V-band magnitude from MPC H/G (null=no catalogued H) [mag] |
+| `normSep` | float | yes | Separation in units of the orbit-uncertainty match ellipse (<=1 inside) |
+| `sigmaAlong` | float, nullable | yes | 1-sigma orbit position uncertainty along the object's motion (null=no catalogued uncertainty) [arcsec] |
 
 ### The `refMatch` record
 
