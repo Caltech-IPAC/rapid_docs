@@ -139,10 +139,11 @@ Where the code says more than the doc string, or says something else:
   `sigmaAlong` null and the 0.5 arcsec circle. `ssMatches` is ordered by
   `normSep`, most likely first, so an object with a poor orbit can come
   before a nearer, well-known one; `sep` is on every entry.
-  `isSSCandidate` is true when the source is positive (`isNegative`
-  false) and the first `ssMatch` has `normSep` at most 1: an asteroid in
-  the reference image leaves a negative hole where it was then, which is
-  not the asteroid at the science time. The flag describes its own
+  `isSSCandidate` is true when the first `ssMatch` has `normSep` at most
+  1, for a source of either sign: a negative source there is most likely
+  the object's own hole in the reference image, a slow mover or a
+  reference taken close in time, and no more a transient than a positive
+  one; `isNegative` tells the two apart. The flag describes its own
   alert, so two triggers near one prediction may both be candidates. The
   multiplier, the cap and the radius are `[packet]` settings
   ({ref}`ruling <decision-ss-match-uncertainty>`).
@@ -267,7 +268,7 @@ Individual source detection on a difference image.
 | `iyyErr` | float, nullable | no, always null | Uncertainty in iyy (stub) [pixel^2] |
 | `ixyErr` | float, nullable | no, always null | Uncertainty in ixy (stub) [pixel^2] |
 | `psfFitFlags` | long, nullable | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags (null=no PSF fit, 0=none): 1 partial fit region, 2 position outside image, 4 non-positive flux on the image fitted, 8 possible non-convergence, 16 no covariance, 32 position near a bound, 64 no overlap with data, 128 fully masked, 256 too few pixels, 512 non-finite position, 1024 non-finite flux, 2048 non-finite local background, 4096 position outside the fit box, 16384 inside a bright reference source's footprint (RAPID's bit). psfFlux is unreliable with any of 4, 8, 16, 1024 |
-| `isSSCandidate` | boolean, nullable | yes | Positive source with a known solar system object within its match ellipse (null=not run) |
+| `isSSCandidate` | boolean, nullable | yes | Known solar system object predicted within its match ellipse (null=not run) |
 | `firstRefMjd` | double, nullable | yes | Midpoint MJD of the earliest reference-image exposure covering this position (UTC scale) [MJD] |
 | `lastRefMjd` | double, nullable | yes | Midpoint MJD of the latest reference-image exposure covering this position (UTC scale) [MJD] |
 | `refMayContainObject` | boolean, nullable | no, always null | Object's light may be in the reference image based on detection dates (stub) |
