@@ -125,18 +125,19 @@ Where the code says more than the doc string, or says something else:
   when the catalog copy does not hold it, never false or 0.
 - A solar-system match is judged against an ellipse about the predicted
   position, aligned with the object's motion on the sky: half-width
-  0.5 arcsec across the motion, and along it
-  `min(sqrt(0.5^2 + (3 sigmaAlong)^2), 3)` arcsec, where `sigmaAlong` is
+  1 arcsec (the floor) across the motion, and along it
+  `min(sqrt(1^2 + (3 sigmaAlong)^2), 4)` arcsec, where `sigmaAlong` is
   the orbit's 1-sigma position uncertainty along the motion: the
   object's heliocentric velocity across the line of sight, times the
   mean anomaly's 1-sigma uncertainty over the mean motion (JPL's
   `sigma_ma` and `n`), over its distance from Roman. `normSep` is the
   separation in units of that ellipse,
-  `sqrt((along / A_along)^2 + (across / 0.5)^2)`. The ellipse always
-  contains the 0.5 arcsec circle, so it widens the match only where the
+  `sqrt((along / A_along)^2 + (across / 1)^2)`. The ellipse always
+  contains the 1 arcsec circle, so it widens the match only where the
   orbit needs it; an object JPL gives no uncertainty for, or a day's
   copy of the orbits written before `sigma_ma` was kept, has
-  `sigmaAlong` null and the 0.5 arcsec circle. `ssMatches` is ordered by
+  `sigmaAlong` null and the 1 arcsec circle. A run created before the
+  ellipse keeps the 0.5 arcsec circle it ran with. `ssMatches` is ordered by
   `normSep`, most likely first, so an object with a poor orbit can come
   before a nearer, well-known one; `sep` is on every entry.
   `isSSCandidate` is true when the first `ssMatch` has `normSep` at most
@@ -145,7 +146,7 @@ Where the code says more than the doc string, or says something else:
   reference taken close in time, and no more a transient than a positive
   one; `isNegative` tells the two apart. The flag describes its own
   alert, so two triggers near one prediction may both be candidates. The
-  multiplier, the cap and the radius are `[packet]` settings
+  floor, the multiplier, the cap and the radius are `[packet]` settings
   ({ref}`ruling <decision-ss-match-uncertainty>`).
 - A field copied from a catalog keeps that catalog's column name,
   camelCased, its uncertainty suffix included, so it can be looked up in
