@@ -17,6 +17,12 @@ Each image's fit uses its science PSF, or under `[psf] fit_model =
 to the square of its oversampling as photutils' `ImagePSF` expects
 ({ref}`ruling <decision-flight-psf-fit-oversampled>`).
 
+The same stage also measures each trigger, once, at its own position on
+the three images its cutouts come from: forced PSF photometry on the
+science and reference images and forced, aperture-corrected aperture
+photometry on all three, sent in the trigger's `diaSource` and stored
+nowhere ({ref}`ruling <decision-trigger-forced-photometry>`).
+
 `dev`'s standalone script, `pipeline/forcedPhotometryForField.py`,
 takes a field and a CSV of `reqid, ra, dec` sky positions. It has no
 `ppid` row in `dev`'s pipeline table, and the inventory did not find
