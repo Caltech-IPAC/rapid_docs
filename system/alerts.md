@@ -264,23 +264,23 @@ Individual source detection on a difference image.
 | `psfFluxErr` | float, nullable | yes | Uncertainty in psfFlux [nJy] |
 | `snr` | float, nullable | yes | Signal-to-noise ratio (psfFlux / psfFluxErr), signed as psfFlux |
 | `isNegative` | boolean | yes | Source is from negative subtraction (ref-sci) |
-| `apFlux` | float, nullable | yes | Forced aperture flux on difference image at (x, y), aperture-corrected, signed sci-ref (null in prvDiaSources) [nJy] |
+| `apFlux` | float, nullable | yes | Forced aperture flux on difference image, aperture-corrected [nJy] |
 | `apFluxErr` | float, nullable | yes | Uncertainty in apFlux [nJy] |
-| `apFlags` | long, nullable | yes | Bitmask of apFlux aperture flags (null=not measured, 0=none): 1 aperture crosses the image edge, 2 masked pixel in aperture, 65536 non-finite flux or error |
+| `apFlags` | long, nullable | yes | Bitmask of aperture flags (null=not measured, 0=none): 1=aperture off image edge, 2=masked pixel in aperture, 65536=non-finite flux |
 | `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on [mag] |
 | `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the source position (null=no map) |
-| `scienceFlux` | float, nullable | yes | Forced PSF flux on science image at (x, y) (null in prvDiaSources) [nJy] |
+| `scienceFlux` | float, nullable | yes | Forced PSF flux on science image [nJy] |
 | `scienceFluxErr` | float, nullable | yes | Uncertainty in scienceFlux [nJy] |
-| `sciencePsfFitFlags` | long, nullable | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags of scienceFlux (bits as psfFitFlags; 65536=non-finite fit; null=not measured) |
-| `refFlux` | float, nullable | yes | Forced PSF flux on reference image at (x, y) (null in prvDiaSources, or reference background not subtracted) [nJy] |
+| `sciencePsfFitFlags` | long, nullable | yes | Bitmask of PSF-fit flags for scienceFlux (bits as psfFitFlags; 65536=non-finite fit) |
+| `refFlux` | float, nullable | yes | Forced PSF flux on reference image [nJy] |
 | `refFluxErr` | float, nullable | yes | Uncertainty in refFlux [nJy] |
-| `refPsfFitFlags` | long, nullable | yes | Bitmask of PhotUtils PSFPhotometry fit-condition flags of refFlux (bits as psfFitFlags; 65536=non-finite fit; null=not measured) |
-| `scienceApFlux` | float, nullable | yes | Forced aperture flux on science image at (x, y), aperture-corrected (null in prvDiaSources) [nJy] |
+| `refPsfFitFlags` | long, nullable | yes | Bitmask of PSF-fit flags for refFlux (bits as psfFitFlags; 65536=non-finite fit) |
+| `scienceApFlux` | float, nullable | yes | Forced aperture flux on science image, aperture-corrected [nJy] |
 | `scienceApFluxErr` | float, nullable | yes | Uncertainty in scienceApFlux [nJy] |
-| `scienceApFlags` | long, nullable | yes | Bitmask of scienceApFlux aperture flags (bits as apFlags; null=not measured) |
-| `refApFlux` | float, nullable | yes | Forced aperture flux on reference image at (x, y), aperture-corrected (null in prvDiaSources, or reference background not subtracted) [nJy] |
+| `scienceApFlags` | long, nullable | yes | Bitmask of aperture flags for scienceApFlux (bits as apFlags) |
+| `refApFlux` | float, nullable | yes | Forced aperture flux on reference image, aperture-corrected [nJy] |
 | `refApFluxErr` | float, nullable | yes | Uncertainty in refApFlux [nJy] |
-| `refApFlags` | long, nullable | yes | Bitmask of refApFlux aperture flags (bits as apFlags; null=not measured) |
+| `refApFlags` | long, nullable | yes | Bitmask of aperture flags for refApFlux (bits as apFlags) |
 | `diffimglimmag` | float, nullable | no, always null | Estimated 5-sigma limiting magnitude of difference image (stub) [mag] |
 | `psfQfit` | float, nullable | no, always null | PSF-fit quality parameter (stub) |
 | `psfCfit` | float, nullable | yes | PSF-fit chi parameter |
