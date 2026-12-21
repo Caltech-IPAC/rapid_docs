@@ -69,8 +69,13 @@ it only for that bit ({ref}`ruling <decision-infobitssci-gate>`); the
 manifest's `refpsf` record holds the measurement's `measured_stars` and
 `measured_sigma_px`, or its `measure_error`. The stamp is published as `refimage_psf.fits.gz`, and the
 manifest's `metrics` hold `refpsf_sigma_px`, `refpsf_stars`,
-`sci_psf_sigma_px` and `psf_centroid_offset_x_px` and `_y_px` (the
-reference stamp's centroid minus the science stamp's). On run 17's pass 4
+`sci_psf_sigma_px`, `psf_centroid_offset_x_px` and `_y_px` (the
+reference stamp's centroid minus the science stamp's) and
+`psf_centroid_offset_radial_px`, their quadrature sum, which with
+`refpsf_stars` and `ref_sci_added_variance_px2` (`ref_sigma_px²` less
+`sci_star_sigma_px²`, the science image's own stars at the measurement's)
+set `infobitssci` bits 18 to 21
+({ref}`ruling <decision-infobitssci-refpsf-bits>`). On run 17's pass 4
 reference the measurement takes 4.6 s and gives 1.080 pixels from 38
 stars, against the science ePSF's 0.947. The peak floor was first 20
 DN/s, set on F146, where it is 886 times the noise; in F184 and F213 it
@@ -281,15 +286,16 @@ of 781.
 
 SFFT's published difference image carries `INFOBITS`, its `infobitssci`;
 `DBPID`, its `diffimages.pid`; `JOBID`, the difference job; and
-`BIT00VAL` to `BIT17VAL`, each bit's value with its condition and the
-run's threshold as the comment ({ref}`ruling <decision-infobitssci-gate>`).
+`BIT00VAL` to `BIT21VAL`, each bit's value with its condition and the
+run's threshold as the comment ({ref}`ruling <decision-infobitssci-gate>`,
+{ref}`ruling <decision-infobitssci-refpsf-bits>`).
 
 The manifest declares these tables:
 
 | Table | Rows |
 |---|---|
-| `diffimages` | one, SFFT's positive difference image, keyed (dataset, expid, sca, fid); `rid`, `rfid`, `field`, `jd`, the centre and four corners, `infobitssci` (the difference's grade, bits 0 to 5 one per differencer and sign with no SExtractor catalog and bits 6 to 17 its quality checks, {ref}`ruling <decision-infobitssci-gate>`), `infobitsref` (the reference's grade), `status` 1, the file's MD5 |
-| `diffimmeta` | one, keyed by `pid`: `dev`'s DiffImMeta columns (`field`, `hp6` and `hp9` of the field's centre, `fid`, `sca`, `nsexcatsources` (both signs' SExtractor rows before the prefilter), the gain match's `scalefacref`, `dxrmsfin`, `dyrmsfin`, `dxmedianfin`, `dymedianfin`) and the quality gate's numbers (`n_xsources_read_positive`, `n_xsources_prefiltered`, `n_xsources_snr_gt20`, `usable_fraction`, `registration_px`, `core_fraction`, `ring_fraction`) and the science image's `sciimage_gmedian`, `sciimage_gdatascale` (DN/s), `sciimage_percentpixsat` (per cent) and `sciimage_fwhm` (arcsec), each null when not computed ({ref}`ruling <decision-diffimmeta>`, {ref}`ruling <decision-infobitssci-gate>`) |
+| `diffimages` | one, SFFT's positive difference image, keyed (dataset, expid, sca, fid); `rid`, `rfid`, `field`, `jd`, the centre and four corners, `infobitssci` (the difference's grade, bits 0 to 5 one per differencer and sign with no SExtractor catalog and bits 6 to 21 its quality checks, {ref}`ruling <decision-infobitssci-gate>`, {ref}`ruling <decision-infobitssci-refpsf-bits>`), `infobitsref` (the reference's grade), `status` 1, the file's MD5 |
+| `diffimmeta` | one, keyed by `pid`: `dev`'s DiffImMeta columns (`field`, `hp6` and `hp9` of the field's centre, `fid`, `sca`, `nsexcatsources` (both signs' SExtractor rows before the prefilter), the gain match's `scalefacref`, `dxrmsfin`, `dyrmsfin`, `dxmedianfin`, `dymedianfin`) and the quality gate's numbers (`n_xsources_read_positive`, `n_xsources_prefiltered`, `n_xsources_snr_gt20`, `usable_fraction`, `registration_px`, `core_fraction`, `ring_fraction`) and the science image's `sciimage_gmedian`, `sciimage_gdatascale` (DN/s), `sciimage_percentpixsat` (per cent) and `sciimage_fwhm` (arcsec), and the resampled reference's PSF measurement under every mode, `refpsf_stars`, `refpsf_sigma_px`, `ref_sigma_px`, `sci_psf_sigma_px`, `ref_sci_sigma_ratio`, `psf_centroid_offset_x_px`, `psf_centroid_offset_y_px`, `psf_centroid_offset_radial_px`, `sci_star_sigma_px` (pixels) and `ref_sci_added_variance_px2` (pixels²), each null when not computed ({ref}`ruling <decision-diffimmeta>`, {ref}`ruling <decision-infobitssci-gate>`, {ref}`ruling <decision-infobitssci-refpsf-bits>`) |
 | `sources` | SFFT's positive and negative PSF-fit catalogs, as `dev`'s loader loads them, each row with its sign as `isdiffpos` and a negative row's `sid` numbered after the positive catalog's ids ({ref}`ruling <decision-negative-sources>`), mapped onto the `sources` columns exactly as the import maps `dev`'s, inside `dev`'s fit-position bounds, through `dev`'s database prefilter (below), then per sign the brightest `max_sources` by flux over its error (shipped -1, no cap, every source, as `dev`; 0 keeps none); `sumrat`, `nneg`, `nbad` and the real/bogus score from the catalog |
 | `objects` | the objects this job founded: one per accepted source that matched no object of its own field or a neighbouring field as the job read them, founded in the source's own field, its id the position hash of that source |
 | `memberships` | this epoch's matches, onto objects it read and onto those it founded: each with the source's offsets from the object's founding position and its flux, the membership's share of the object's sufficient sums |
