@@ -132,7 +132,9 @@ Each step is a module of `rapidpipe.science.reference`:
 7. **The header stamp** on the mosaic and its uncertainty map: `dev`'s
    `BUNIT`, `FIELD`, `FILTER`, `COV5PERC`, `NFRAMES`, `JDSTART`,
    `JDEND`, `MAGZP`, `TOTEXPTM`, `INFOBITS` (its comment listing the set
-   bits), `STATUS`, the `BIT`*nn* definitions in use and one
+   bits), `STATUS`, the `BIT`*nn* definitions in use (each card's value
+   the bit's mask value, `2**nn`, where `dev`'s is *nn*, as
+   `cdf/infobitsref.txt` now gives it; Russ Laher, 2026-12-15) and one
    `INFIL`*nnn* per frame, then `RPRUN`, `RPJOB`, `RPATTMPT` and
    `RPSTAGE` naming the run, job, attempt and stage. `ZPSOURCE`, after
    `MAGZP`, says what scaled the inputs: `header` or `nominal`. Under coverage
