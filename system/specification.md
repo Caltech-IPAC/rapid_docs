@@ -291,8 +291,9 @@ are outside this specification.
     resolve the endpoint and credential in one order: an explicit
     `endpoint=`/`credentials=` argument first; then the `PG*` environment
     when those variables are set (`RAPID_DB_SECRET_ID` still resolves the
-    credential from Secrets Manager ahead of `PGUSER`/`PGPASSWORD`); then the Batch
-    estate's `RAPID_PARAMETER_PATH` SSM parameter tree, whose
+    credential from Secrets Manager ahead of `PGUSER`/`PGPASSWORD`), which is
+    what a Batch job definition sets; then, in a person's shell or a
+    devcontainer, the `RAPID_PARAMETER_PATH` SSM parameter tree, whose
     `db/server`/`db/port`/`db/name`/`db/secret-id` keys supply the
     endpoint and, via the same Secrets Manager resolver, the credential.
     The environment is never an in-process transport:
