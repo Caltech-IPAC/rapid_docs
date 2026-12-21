@@ -79,7 +79,11 @@ Each step is a module of `rapidpipe.science.reference`:
    ({ref}`decisions <decision-nominal-zptmag>`). The header value still
    feeds the grade's `zptmag_rms` (bit 10). The uncertainty image, from
    the gain and read-noise model, is scaled by the same factor
-   ({ref}`decisions <decision-reference-surface-brightness>`).
+   ({ref}`decisions <decision-reference-surface-brightness>`). Its read
+   noise, `[reference.instrument] sca_readout_noise`, is in electrons, so
+   its variance is divided by the gain squared into DN, as `dev`'s
+   difference stage does since d5ea8844; `dev`'s reference stage adds it
+   undivided, which is right only at gain 1 (Russ Laher, 2026-12-21).
 2. **awaicgen** coadds the prepared frames, tile-centred, at the
    `[mosaic]` geometry, into a mosaic with its coverage and uncertainty
    maps. Its simple coadd is the overlap-weighted mean of the input
