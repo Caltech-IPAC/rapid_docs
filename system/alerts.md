@@ -1,6 +1,6 @@
 # The alerts stage and the alert packet
 
-**Status: retired** (the stage); the alert packet section is current, read from the registry on 2026-12-08
+**Status: retired** (the stage); the alert packet section is current, read from the registry on 2026-12-18
 
 The module this page describes was retired from the `rebuild` branch with
 the run model. The [foundation](foundation) page states what replaced it;
@@ -8,14 +8,14 @@ this page stays as the record of the port until the replacement's own page
 supersedes it. Its first section, the alert packet, describes what the
 `packet` stage that replaced it writes today.
 
-## The alert packet, schema 00.11
+## The alert packet, schema 00.12
 
-Each alert is one Avro record of the schema `rapid.v00_11`, version
-`00.11`. The schema files are
-`rapid_alert_packet/schema/00/11/rapid.v00_11.<record>.avsc` in the
+Each alert is one Avro record of the schema `rapid.v00_12`, version
+`00.12`. The schema files are
+`rapid_alert_packet/schema/00/12/rapid.v00_12.<record>.avsc` in the
 pipeline repository, nine records in all, and they are written from one
 source, `rapidpipe/science/alerts/param_registry.py`. The tables below
-are generated from that registry as of 2026-12-08 (the descriptions
+are generated from that registry as of 2026-12-18 (the descriptions
 shortened from Ben's review of 00.08), where `gen_schema --check` finds
 the files and the registry identical. 00.09, which changed only the
 three cutout fields from 00.08 in type
@@ -26,7 +26,12 @@ changes only the solar-system match: `isSSCandidate` and the order of
 `ssMatches` follow each object's orbit uncertainty, and each `ssMatch`
 carries `normSep` and `sigmaAlong`
 ({ref}`ruling <decision-ss-match-uncertainty>`); 00.10's files stay as
-they are. Each
+they are. 00.12 adds the trigger's forced photometry on its science and
+reference images, PSF and aperture, with their flags, and makes `apFlux`
+a forced, aperture-corrected flux on the difference image, null in
+`prvDiaSources`
+({ref}`ruling <decision-trigger-forced-photometry>`); 00.11's files stay
+as they are. Each
 field's meaning is the schema's own `doc` string, with its unit in
 square brackets; the detail a short doc string leaves out is in the list
 below and in comments beside each declaration in the registry.
@@ -95,13 +100,31 @@ Where the code says more than the doc string, or says something else:
   difference image of the last `[packet] forced_window_days` whose
   footprint holds it.
 - A negative source (`isNegative` true) is measured on the negated
-  difference image and stored with a positive flux; its `psfFlux`,
-  `apFlux` and `snr` are sent negative, as forced photometry's `psfFlux`
-  is, and the errors stay positive
-  ({ref}`ruling <decision-signed-diasource-flux>`). `apFlux` is
-  SExtractor's 3 pixel aperture, with no aperture correction;
+  difference image and stored with a positive flux; its `psfFlux` and
+  `snr` are sent negative, as forced photometry's `psfFlux` is, and the
+  errors stay positive
+  ({ref}`ruling <decision-signed-diasource-flux>`). Its `apFlux` is
+  negative too, with no negation: the packet measures it on the positive
+  (sci - ref) difference image, not the negated one, and an aperture sum
+  on the negated image is exactly its negative.
   `scienceFlux` in `diaForcedSource` is forced PSF photometry on the
-  background-subtracted science image.
+  background-subtracted science image at the object's position.
+- The trigger is measured again at its own `x`, `y` (SExtractor's
+  position, until the PSF fits are bounded) on the three images its
+  cutouts come from: forced PSF photometry on the science and reference
+  images (`scienceFlux`, `refFlux`), and forced aperture photometry on
+  all three (`apFlux` on the difference, `scienceApFlux`, `refApFlux`).
+  The apertures are `[packet] aperture_diameter_px` across (6 pixels,
+  0.66 arcsec, as shipped), each multiplied by an aperture correction from
+  its image's PSF, so aperture and PSF fluxes estimate the same total,
+  the light within the PSF stamp. `sciencePsfFitFlags` and
+  `refPsfFitFlags` are the fits' photutils flags, 65536 a non-finite fit;
+  the aperture flags are 1 (the aperture crosses the image's edge), 2 (a
+  masked pixel inside it; the flux is the sum over the rest) and 65536
+  (a non-finite flux or error). The reference's fluxes are null when the
+  run subtracts no background from the reference. Nothing stores these,
+  so every one of them is null in `prvDiaSources`, `apFlux` included
+  ({ref}`ruling <decision-trigger-forced-photometry>`).
 - Each match list holds at most 3 entries (`[packet] <catalog>_max_matches`),
   nearest first (`ssMatches` by `normSep`, below), within a radius set
   per run; as shipped 12 arcsec for `ssMatches` (beyond the 129 pixel
@@ -170,9 +193,10 @@ Where the code says more than the doc string, or says something else:
   set on a packet; its bits are photutils 3.1's, including 4096 (the
   fitted position outside the fit box, new in 3.1.0). `psfFlux` is only
   ever the PSF fit's: a source with no finite fit flux or S/N sends
-  `psfFlux`, `psfFluxErr`, `snr` and `psfFitFlags` null, its 3 pixel
-  aperture flux staying in `apFlux`, and the `[packet] max_alerts` cut
-  ranks it by its aperture S/N. RAPID's bright-footprint bit, `1 << 14`,
+  `psfFlux`, `psfFluxErr`, `snr` and `psfFitFlags` null, its forced
+  aperture flux still in `apFlux`, and the `[packet] max_alerts` cut
+  ranks it by SExtractor's 3 pixel aperture S/N (`xsources.fluxap1`),
+  stored before the packet measures anything. RAPID's bright-footprint bit, `1 << 14`,
   is never set on these sources.
 - `psfCfit` is the fit's `cfit` value; the code gives it no meaning
   beyond the doc string's "PSF-fit chi parameter".
@@ -240,14 +264,23 @@ Individual source detection on a difference image.
 | `psfFluxErr` | float, nullable | yes | Uncertainty in psfFlux [nJy] |
 | `snr` | float, nullable | yes | Signal-to-noise ratio (psfFlux / psfFluxErr), signed as psfFlux |
 | `isNegative` | boolean | yes | Source is from negative subtraction (ref-sci) |
-| `apFlux` | float, nullable | yes | Aperture flux on difference image, signed as psfFlux [nJy] |
+| `apFlux` | float, nullable | yes | Forced aperture flux on difference image, aperture-corrected [nJy] |
 | `apFluxErr` | float, nullable | yes | Uncertainty in apFlux [nJy] |
+| `apFlags` | long, nullable | yes | Bitmask of aperture flags (null=not measured, 0=none): 1=aperture off image edge, 2=masked pixel in aperture, 65536=non-finite flux |
 | `zeroPoint` | float, nullable | yes | AB zero point of the image the fluxes were measured on [mag] |
 | `pixelAreaFactor` | float, nullable | yes | Pixel area map value at the source position (null=no map) |
-| `scienceFlux` | float, nullable | no, always null | Forced PSF flux on science image (stub) [nJy] |
-| `scienceFluxErr` | float, nullable | no, always null | Uncertainty in scienceFlux (stub) [nJy] |
-| `refFlux` | float, nullable | no, always null | Forced PSF flux on reference image (stub) [nJy] |
-| `refFluxErr` | float, nullable | no, always null | Uncertainty in refFlux (stub) [nJy] |
+| `scienceFlux` | float, nullable | yes | Forced PSF flux on science image [nJy] |
+| `scienceFluxErr` | float, nullable | yes | Uncertainty in scienceFlux [nJy] |
+| `sciencePsfFitFlags` | long, nullable | yes | Bitmask of PSF-fit flags for scienceFlux (bits as psfFitFlags; 65536=non-finite fit) |
+| `refFlux` | float, nullable | yes | Forced PSF flux on reference image [nJy] |
+| `refFluxErr` | float, nullable | yes | Uncertainty in refFlux [nJy] |
+| `refPsfFitFlags` | long, nullable | yes | Bitmask of PSF-fit flags for refFlux (bits as psfFitFlags; 65536=non-finite fit) |
+| `scienceApFlux` | float, nullable | yes | Forced aperture flux on science image, aperture-corrected [nJy] |
+| `scienceApFluxErr` | float, nullable | yes | Uncertainty in scienceApFlux [nJy] |
+| `scienceApFlags` | long, nullable | yes | Bitmask of aperture flags for scienceApFlux (bits as apFlags) |
+| `refApFlux` | float, nullable | yes | Forced aperture flux on reference image, aperture-corrected [nJy] |
+| `refApFluxErr` | float, nullable | yes | Uncertainty in refApFlux [nJy] |
+| `refApFlags` | long, nullable | yes | Bitmask of aperture flags for refApFlux (bits as apFlags) |
 | `diffimglimmag` | float, nullable | no, always null | Estimated 5-sigma limiting magnitude of difference image (stub) [mag] |
 | `psfQfit` | float, nullable | no, always null | PSF-fit quality parameter (stub) |
 | `psfCfit` | float, nullable | yes | PSF-fit chi parameter |
