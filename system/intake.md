@@ -57,7 +57,12 @@ the calibrated file carries the same gWCS, fit results and metadata.
    scaled by their exposure-time exponent, half-precision arrays
    widened; and the tables as binary tables. The uncompressed file is
    made in a temporary directory and only the gzipped one is kept.
-5. Gzip at `[intake] gzip_level`.
+5. Derive the effective gain and readout noise from the converted file's
+   own `ERR` and `VAR_POISSON` and write them as `GAINEFF` [e-/DN] and
+   `RDNOIEFF` [e-] in its PRIMARY and SCI headers, removing any `GAIN`
+   and `RDNOISE` card ({ref}`ruling <decision-effective-gain>`). A file
+   without those arrays has neither keyword.
+6. Gzip at `[intake] gzip_level`.
 6. Check that the science PSF was made from this file's own ePSF
    reference: the basename of the file's `meta.ref_file.epsf` card must
    be the PSF file's `EPSFREF`, which the [psf](psf) stage writes and
@@ -127,7 +132,7 @@ marks each place with `TODO(crds-area-keyword)`.
 | Output | Key | Notes |
 |---|---|---|
 | the gzipped FITS | | under the attempt's prefix; the `l2files` row's `filename` is its URL |
-| `l2files` | dataset, expid, sca, fid | the file's footprint, field, overlapping fields, HEALPix indexes, WCS columns, limiting magnitude, `mjdmid`, the exposure's mid-time ({ref}`decisions <decision-exposure-midpoint>`), and `pixel_area_map`, its pixel area map's CRDS name or null ([above](#the-pixel-area-maps-name)) |
+| `l2files` | dataset, expid, sca, fid | the file's footprint, field, overlapping fields, HEALPix indexes, WCS columns, limiting magnitude, `mjdmid`, the exposure's mid-time ({ref}`decisions <decision-exposure-midpoint>`), `gain_eff` [e-/DN] and `read_noise_eff` [e-], the effective gain and readout noise or null ({ref}`ruling <decision-effective-gain>`), and `pixel_area_map`, its pixel area map's CRDS name or null ([above](#the-pixel-area-maps-name)) |
 | `exposures` | dataset, expid | one per exposure: `exptime`, `program_id` (the setting below, or the file's own `PROGRAM` where the setting is `""`) and the converted header's Roman observation identifiers, `dev`'s columns (`execution_plan`, `pass`, `segment`, `observation`, `visit`, `exposure`, `visit_id`, `observation_id`), null for a reader whose files carry none |
 
 The manifest records the file's provenance: its observation

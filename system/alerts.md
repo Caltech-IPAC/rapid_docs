@@ -108,7 +108,9 @@ Where the code says more than the doc string, or says something else:
   (sci - ref) difference image, not the negated one, and an aperture sum
   on the negated image is exactly its negative.
   `scienceFlux` in `diaForcedSource` is forced PSF photometry on the
-  background-subtracted science image at the object's position.
+  background-subtracted science image at the object's position, its
+  Poisson term from the image's `GAINEFF` [e- per DN/s], never `GAIN`
+  ({ref}`ruling <decision-effective-gain>`).
 - The trigger is measured again at its own `x`, `y` (SExtractor's
   position, until the PSF fits are bounded) on the three images its
   cutouts come from: forced PSF photometry on the science and reference
