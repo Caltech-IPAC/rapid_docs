@@ -101,7 +101,9 @@ Where the code says more than the doc string, or says something else:
   ({ref}`ruling <decision-signed-diasource-flux>`). `apFlux` is
   SExtractor's 3 pixel aperture, with no aperture correction;
   `scienceFlux` in `diaForcedSource` is forced PSF photometry on the
-  background-subtracted science image.
+  background-subtracted science image, its Poisson term from the image's
+  `GAINEFF` [e- per DN/s], never `GAIN`
+  ({ref}`ruling <decision-effective-gain>`).
 - Each match list holds at most 3 entries (`[packet] <catalog>_max_matches`),
   nearest first (`ssMatches` by `normSep`, below), within a radius set
   per run; as shipped 12 arcsec for `ssMatches` (beyond the 129 pixel

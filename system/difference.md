@@ -138,7 +138,13 @@ The steps follow `dev`'s order, one module each under
 work directory with `dev`'s file names and command lines.
 
 The L2 image is moved to the primary HDU and converted to DN/s, with a
-simple-model uncertainty image. SExtractor catalogs it for the FWHM of
+simple-model uncertainty image; when the L2 file carries intake's
+`GAINEFF` and its `ERR`, the uncertainty image is the L2 err in DN/s
+instead, and every difference uncertainty takes the err's source variance
+and the effective gain ({ref}`ruling <decision-effective-gain>`). No
+image the stage writes keeps `GAIN` or `RDNOISE`; the
+background-subtracted science image and every difference image carry
+`GAINEFF` [e- per DN/s] and `RDNOIEFF` [e-]. SExtractor catalogs it for the FWHM of
 its point sources, with `MAG_ZEROPOINT` the image's `ZPTMAG`, its AB
 zero point for DN/s ({ref}`ruling <decision-catalog-ab-zeropoints>`). Its SIP distortion is rewritten as PV, and SWarp
 resamples the reference, its coverage and its uncertainty onto the
