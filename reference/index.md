@@ -8,6 +8,7 @@ revised in place as the pipeline changes.
 - [The alert packet](../system/alerts.md#the-alert-packet-schema-0012): every field of schema 00.12, with its type and meaning
 - [Products and formats](products): what each stage makes and in what format
 - [Quality columns and InfoBits](quality): the status, InfoBits and quality measurements on each image
+- [Database columns](columns): every table of the database, each column with its type and meaning
 - [Sky tiling](tiling): the fields the sky is divided into, and the HEALPix indexes beside them
 - [Acronyms](acronyms)
 - [Access](access): what RAPID has published about access to its outputs
@@ -17,6 +18,7 @@ revised in place as the pipeline changes.
 
 products
 quality
+columns
 tiling
 acronyms
 access
