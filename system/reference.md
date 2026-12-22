@@ -77,13 +77,16 @@ Each step is a module of `rapidpipe.science.reference`:
    `awaicgen_pixelflux_scale_flag` 1 it stored. That is commissioning's override (687c93b2, 8a4a172d), for
    flight data whose per-frame calibration is still settling
    ({ref}`decisions <decision-nominal-zptmag>`). The header value still
-   feeds the grade's `zptmag_rms` (bit 10). The uncertainty image, from
-   the gain and read-noise model, is scaled by the same factor
-   ({ref}`decisions <decision-reference-surface-brightness>`). Its read
-   noise, `[reference.instrument] sca_readout_noise`, is in electrons, so
-   its variance is divided by the gain squared into DN, as `dev`'s
-   difference stage does since d5ea8844; `dev`'s reference stage adds it
-   undivided, which is right only at gain 1 (Russ Laher, 2026-12-21).
+   feeds the grade's `zptmag_rms` (bit 10). The uncertainty image is the
+   frame's L2 `ERR`, divided by `EXPTIME` into DN/s, when the file has
+   one ({ref}`ruling <decision-reference-err-uncertainty>`), and
+   otherwise the gain and read-noise model; either is scaled by the same
+   factor ({ref}`decisions <decision-reference-surface-brightness>`).
+   The model's read noise, `[reference.instrument] sca_readout_noise`, is
+   in electrons, so its variance is divided by the gain squared into DN,
+   as `dev`'s difference stage does since d5ea8844; `dev`'s reference
+   stage adds it undivided, which is right only at gain 1 (Russ Laher,
+   2026-12-21).
 2. **awaicgen** coadds the prepared frames, tile-centred, at the
    `[mosaic]` geometry, into a mosaic with its coverage and uncertainty
    maps. Its simple coadd is the overlap-weighted mean of the input
@@ -207,7 +210,9 @@ reads its inputs, so the child rows carry it before publication. An
 imported reference keeps the source system's id as an import-only
 value, and no `refimmeta` row. The manifest also records `dev`'s `refimmeta` measurements, the
 JD range, the total exposure time, the zero point and `zptmag_source`
-(`header` or `nominal`, as `ZPSOURCE`), and under coverage
+(`header` or `nominal`, as `ZPSOURCE`), `uncertainty_sources`, the
+number of frames whose uncertainty image is their `err` and the number
+from the `model`, and under coverage
 selection `coverage`: the selected and skipped `rid`s, the estimate, its
 decision and the measured fraction. With the catalog on it also records
 the catalog's source count, `npsfcatsources`, its `psfcat_flag`, and the
@@ -223,7 +228,7 @@ holds one subtable per `dev` ini section, with `dev`'s values:
 | Table | Holds |
 |---|---|
 | `[reference.selection]` | `min_frames` 2, `max_frames` 25; `selection_type` `"nframes"` (`dev`'s rule) or `"coverage"`, with commissioning's `min_coverage_depth` 1, `min_coverage_fraction` 0.5, `max_coverage_depth` 4, `max_coverage_fraction` 1.0 and `coverage_estimate_tolerance` 0.05, which `"nframes"` ignores. The flight overlay sets `"coverage"` and `max_frames` 50 and keeps commissioning's committed 0.5; IMSS's req26 ran 0.4, which the side-by-side sets by `--set` ({ref}`ruling <decision-reference-coverage>`) |
-| `[reference.instrument]` | `sca_gain` 2.0, `sca_readout_noise` 9.4 |
+| `[reference.instrument]` | `sca_gain` 2.0, `sca_readout_noise` 9.4, for the uncertainty model of a frame without `ERR` |
 | `[reference.mosaic]` | `naxis1`, `naxis2` 9100 (`dev` 1518042b), `cdelt1` and `cdelt2` as `dev` writes them, `rotation` 0.0; an empty `ra_center` and `dec_center` take the tile centre from the closed-form tessellation |
 | `[reference.awaicgen]` | every awaicgen option `dev`'s launcher passes, the output names, and `zprefimg_<filter>` per filter with the scalar `zprefimg` 17.0 as fallback; `awaicgen_pixelflux_scale_flag` 0 where `dev` passes 1, because the inputs already carry the mosaic pixel's area, and `nominal_pixel_area` 2.8440e-13 sr, the 0.11 arcsec pixel's, so the nominal factor is unchanged for zero points made for that pixel; the flight overlay sets 2.7185e-13 sr, the median `meta.photometry.pixel_area` over the 18 SCAs ({ref}`ruling <decision-reference-surface-brightness>`); `use_nominal_zptmag` false, commissioning's flag (8a4a172d): true scales each input by its filter's `[intake.nominal_zptmag]` value instead of its own `ZPTMAG` ([datasets](datasets): true in `flight.toml`); a run body stored before the flag has none and scales by `ZPTMAG` |
 | `[reference.sextractor_refimage]` | `dev`'s `SEXTRACTOR_REFIMAGE` section verbatim; its `sextractor_mag_zeropoint` 0.0 is replaced in the job's copy by `MAGZP` at run time ({ref}`ruling <decision-catalog-ab-zeropoints>`) |
