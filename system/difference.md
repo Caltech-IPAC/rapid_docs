@@ -74,7 +74,8 @@ difference image as its InfoBits (see
 catalog could be made, the background level, pixel noise, saturation,
 FWHM and limiting magnitude of the science image, the number of
 detections, whether the PSF of the resampled reference image could be
-measured, residuals in the difference image, number of unusable pixels,
+measured, from how many stars, and how its width and centroid compare
+with the science image's, residuals in the difference image, number of unusable pixels,
 and mis-registration between the reference and science image.
 These checks do not prevent a difference image from being made but can
 prevent alerts from being published to the Kafka stream.
