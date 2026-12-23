@@ -87,10 +87,10 @@ sky area. The true area varies across a detector, by 2.5% on WFI01 and
 3.3% on WFI16 (measured 2026-11-19), and STScI's pixel area map, the
 CRDS `area` reference, holds each pixel's area over the nominal one.
 CRDS serves one map per detector, the same for every filter. The
-packet stage is to multiply each flux by the map's value at
-the source's position when it converts the flux to nJy, as STScI's
-aperture photometry tutorial does; that conversion is not yet written,
-and until it is the name is recorded and nothing reads it. Not in `dev`.
+packet stage multiplies each flux by the map's value at the source's
+position when it converts the flux to nJy, as STScI's aperture
+photometry tutorial does, and each record carries the value as
+`pixelAreaFactor` ({ref}`ruling <decision-fluxes-in-njy>`). Not in `dev`.
 
 Intake does not fetch the map, 67 MB per detector. It records the
 map's CRDS name, which CRDS never reuses for new content, so a new

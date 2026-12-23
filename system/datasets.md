@@ -317,8 +317,10 @@ all lie in the 22% of e4 that the reference does not cover. Of the
 2,000 packets, 77 are injected sources. The difference's core and ring
 (+0.0097, −0.0125) equal the uninjected run 178's (+0.0097, −0.0122).
 
-**The injected HLTDS set, `flight-1062-inj1`** (planned 2026-11-25, not yet
-written): program 1062, CAR-915's High Latitude Time Domain Survey
+**The injected HLTDS set, `flight-1062-inj1`** (planned 2026-11-25; run
+348 of 2026-12-10, the `rally-hltds-injected` recipe, ran a later
+injected set of the program, `flight-1062-inj4/l2/`, under the bound
+61314.0, which this page does not yet describe): program 1062, CAR-915's High Latitude Time Domain Survey
 demonstration over the Euclid Deep Field South, all six of its filters
 (R062, Z087, Y106, J129, H158, F184), two epochs of 307 s exposures (`IM_307_16`): 2026-09-29, 140 files per filter, the
 reference's, and 2026-10-11, 88, the differenced. The bound 61318.0

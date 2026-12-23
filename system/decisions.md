@@ -784,6 +784,12 @@ removes it here.
 
 ### Checks
 
+The foundation gave up check policies and promotion on purpose
+([foundation](foundation)), so no code reads a policy; the quality gate
+holds what is delivered instead (2026-12-23). The rulings in this
+subsection and the next describe the retired run model and are kept as
+the record.
+
 - **Trial policy.** `rebuild-trial@1`'s `approval: trial` is a trial
   approval, not the team's sign-off; promotion refuses a policy with
   `approval: none`, and automatic promotion needs a team approval and

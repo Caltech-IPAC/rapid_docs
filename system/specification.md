@@ -116,9 +116,9 @@ reference images, which nobody changes.
 
 Resource profiles and scheduling lanes are named configurations with
 documented limits and defaults. Scratch runs must not consume capacity
-reserved for regular operations. The rebuild does not yet enforce this:
-it records a run's lane and resource-profile columns but nothing reads
-them. Batch job definitions set capacity
+reserved for regular operations. The rebuild neither records nor
+enforces them: the schema has no lane or resource-profile column, and
+Batch job definitions set capacity
 ([decisions](decisions)).
 
 ### Three output states
@@ -336,26 +336,28 @@ on the `main` branch, documented here:
 
 | Part | Scope | Pages |
 |---|---|---|
-| 2 | Stage entrypoints | [stage-contract](stage-contract); [reference](reference), [difference](difference), [load](load), [maintain](maintain), [crossmatch](crossmatch), [statistics](statistics), [finalize](finalize), [alerts](alerts), [prune](prune), [export](export) |
+| 2 | Stage entrypoints | [stage-contract](stage-contract); the current stages: [intake](intake), [psf](psf), [reference](reference), [difference](difference) and the `packet` stage ([foundation](foundation)); retired: [load](load), [maintain](maintain), [crossmatch](crossmatch), [statistics](statistics), [finalize](finalize), [alerts](alerts), [prune](prune), [export](export) |
 | 3 | Runs, attempts, the three output states | [foundation](foundation) |
 | 4 | Command-line tool | [tool](tool) |
 | 5 | Releases | [foundation](foundation) |
 | 6 | Candidate checks, promotion and recovery by hand | [foundation](foundation) |
 | 7 | Scheduled processing-date loop | [loop](loop) |
-| 8 | Slower pipelines and exports | [reference](reference), [export](export) |
+| 8 | Slower pipelines and exports | [reference](reference), [export](export) (retired) |
 
-The light-curve HATS catalog and forced photometry are not ported, and
-the rebuild carries no photometry stage ([photometry](photometry) has
+The light-curve HATS catalog and forced photometry on a list of
+positions are not ported, the source HATS catalog left with the retired
+export stage, and the rebuild carries no photometry stage ([photometry](photometry) has
 the state). Every part is a prototype pending the team's review at the
 SMDC cutover; none is ADOPTED.
 
 ## Not decided here
 
-- The team defines the scientific checks that gate automatic promotion.
-  The rebuild ships `rebuild-trial@1`, a trial-level policy requiring
-  promotion by hand. A team-approved policy and whether it permits
-  automatic promotion remain open
-  ([foundation](foundation) page).
+- The team defines the scientific checks that gate what is delivered.
+  The foundation gave up check policies, `rebuild-trial@1` and promotion
+  with them; the quality gate holds a packet set from the topic when its
+  difference image's `infobitssci` has a fatal bit set
+  ([foundation](foundation), The quality gate). The team-approved bounds,
+  per survey, remain open.
 - The boundary between mission-supplied data and RAPID-derived
   products, and what each side's retention and provenance owe.
 - Admission rules for duplicate, incomplete or corrected inputs: the
@@ -364,22 +366,24 @@ SMDC cutover; none is ADOPTED.
   a corrected version deferred). The science half of the input contract
   (discovery, completeness, versioning) and a date's boundary in
   wall-clock or observatory time remain open.
-- Reference-image eligibility and selection rules, and where the
-  reference PSF is resolved from. The [reference](reference) page
-  records `dev`'s selection rule as the launcher's to implement; the
-  [loop](loop) page's own chain binds a field's reference by a fixed
-  template rather than by running that rule. Which reference a field
-  should use among several eligible ones is open on the [tool](tool)
-  page too.
+- Reference-image eligibility. The loop selects a reference's frames
+  under `[reference.selection]`, by `dev`'s rule (`"nframes"`, in
+  `mjdobs` order without `dev`'s distance key) or by coverage
+  ({ref}`ruling <decision-reference-coverage>`), and `[difference]
+  reference_psf` chooses the reference PSF ([reference](reference)).
+  Which frames are eligible under `"nframes"`, its tie order, and which
+  reference a field should use among several eligible ones remain open
+  ([reference](reference), [tool](tool)).
 - Recovery targets per storage family and the stance on failover read
   cost.
 - Whether alert payload bytes are split from delivery evidence after a
   retention horizon.
 - Churning reference data such as ephemerides: cached at run time or
   baked into the image.
-- External delivery protocols. Kafka publication is designed in and off
-  by default in the shipped [alerts](alerts) stage; which protocol, if
-  any, replaces that default is still open.
+- External delivery protocols. The packet job sends its own set to
+  Kafka as its last act, unless the quality gate holds it
+  ([foundation](foundation), Publication to Kafka); whether Kafka stays
+  the protocol, and delivery to brokers and MAST, are still open.
 
 Stage contracts and the promotion rules must be approved by the team
 before their implementations are accepted.
