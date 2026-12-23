@@ -570,8 +570,6 @@ SFFT's positive PSF-fit catalogs are now 71% of that job.
   differ while the images agree; that reading fits every figure and is
   not verified. A check needs the same reference frames or injected
   sources with known positions.
-- `dev`'s real/bogus score, left out of the thin chain: no score is
-  computed. Its database prefilter cut is ported (above).
 - Excluding the zeroed DQ cores from SFFT's fit on the simulations. The
   lever is built, `sfft_zero_margin`, and on for flight only, at
   commissioning's value, which was chosen on a commissioning field and

@@ -188,6 +188,11 @@ others.
 
 ## A production check policy
 
+The foundation gave up check policies and promotion on purpose
+([foundation](foundation)), so no code reads a policy; the quality gate
+holds what is delivered instead (2026-12-23). The proposal below is
+kept as the record.
+
 The proposed `rebuild-production@1` requests `auto_promote = true`;
 team approval is pending. A policy is immutable once landed
 ([foundation](foundation)), so its file must land in a team-approved pull

@@ -942,9 +942,13 @@ of a column the matches read), or the reference's `refimcatalogs` row.
 Window images are required the same way, since they are fetched and
 measured. No set ships with null cutouts or null reference matches.
 
-`ssMatches`, `nedMatches` and `lvsMatches` are null: in the schema's
-contract null means the match did not run, and these are deferred. The
-difference image is measured with its own PSF and uncertainty map.
+`gaiaMatches`, `nedMatches`, `lvsMatches` and `ssMatches` run under
+`[packet] gaia_match`, `ned_match`, `lvs_match` and `ss_match`, all on in
+the shipped settings, from the catalog copies the run names (`ss`, `dev`'s
+KONA, from the `ss` day at or before the trigger). A match that cannot
+run ships null for the set, the schema's "did not run", with the reason in
+the manifest, and the set still issues. The difference image is measured with its own PSF
+and uncertainty map.
 
 ### The reader
 
