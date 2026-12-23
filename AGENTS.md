@@ -200,7 +200,7 @@ science PSF and the quality checks), `detection.md` (with detection
 photometry, the real/bogus score, association and the flux scale),
 `forced-photometry.md`, `alerts.md` (with the packet's field tables) and
 `products.md` (the files each step writes). `reference/`, titled
-Additional Info on the site, holds the supporting pages, including
+Reference on the site, holds the supporting pages, including
 `injected-sources.md` (the test method, which is outside the pipeline).
 `index.md`'s table is the map: its Covers column names what each page
 owns, and a page's own content should not drift from that line.

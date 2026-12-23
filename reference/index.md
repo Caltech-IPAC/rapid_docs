@@ -1,4 +1,4 @@
-# Additional Info
+# Reference
 
 - [The alert packet](../system/alerts.md#the-alert-packet): every field of schema 00.10, with its type and meaning
 - [Quality flags](quality): the InfoBits on each reference and difference image, and the checks that hold alerts back
