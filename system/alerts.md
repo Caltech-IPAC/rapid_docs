@@ -6,7 +6,7 @@ RAPID produces alerts for sources detected on difference images. Each
 alert reports a single detection (called a Source in the pipeline) on a single difference image, together
 with the information known about its associated Object (the true astrophysical transient) at the time the
 alert is produced.
-Each alert will be sent out as a packet over an Apache Kafka stream, serialized as bytes in the Avro format.
+Each alert will be sent out as a packet over an Apache Kafka stream, serialized as bytes in the Avro format. How to receive the stream is described under [Alert Stream](../alerts/index).
 
 ```{warning}
 The RAPID alert schema is under development. The records, field names,

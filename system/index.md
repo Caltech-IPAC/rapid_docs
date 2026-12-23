@@ -1,4 +1,4 @@
-# RAPID Pipeline
+# Pipeline
 
 The RAPID pipeline processes each Roman science image from the
 calibrated level 2 (L2) file through to the alert packets.
