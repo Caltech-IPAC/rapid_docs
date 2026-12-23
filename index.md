@@ -31,6 +31,7 @@ For every part of the sky that Roman images more than once, RAPID will deliver:
 
 quickstart
 system/index
+alerts/index
 reference/index
 project/index
 ```
