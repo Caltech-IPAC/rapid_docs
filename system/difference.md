@@ -179,6 +179,20 @@ subtraction follows with its image, uncertainty and SExtractor catalogs
 and no PSF-fit catalog, so its two catalog-outcome bits (4 and 5) are
 never set.
 
+Every SExtractor run on a difference image, both signs of each
+differencer, takes the science image's L2 `DQ` flags as its flag image,
+`-FLAG_IMAGE` with `-FLAG_TYPE OR`: one 32-bit image made from the
+converted L2 file's `DQ` HDU, every bit, padded to 4089 x 4089 with 0,
+on the grid every difference and detection image shares. Each catalog
+row carries `IMAFLAGS_ISO`, the OR of the flags over its isophote, and
+`NIMAFLAGS_ISO`, the number of its isophote's flagged pixels, in the
+published catalogs only: `xsources` does not store them. SExtractor
+leaves NaN pixels out of an isophote, so the bits of `[intake]
+dq_mask_bits`, whose pixels are NaN, never appear; only the bits the
+mask leaves can. A file without
+`DQ` gets no flag image
+({ref}`ruling <decision-difference-dq-flags>`).
+
 SFFT, `modules/sfft/sfft_rapid_crowded.py`, fits its kernel on the
 pixels its masks leave: under the shipped block, the segmentation's
 sources less a disc around each gain-match catalog source at or above
@@ -274,7 +288,7 @@ reads them:
 | SFFT | `sfftsoln.fits.gz`, `sfftdiffimage_masked_negative.fits.gz`; with `crossconv_flag`, `sfftsoln_cconv.fits.gz`, `sfftdiffimage_dconv_masked_negative.fits.gz` and `sfftdiffimage_cconv_masked[_negative].fits.gz` |
 | ZOGY (when `run_zogy`) | `zogy_diffimage_masked[_negative].fits.gz`, `zogy_diffimage_uncert_masked.fits.gz`, `diffpsf.fits.gz`, `scorrimage_masked[_negative].fits.gz` |
 | naive (when `naive_diffimage_flag`) | `naive_diffimage_masked[_negative].fits.gz`, `naive_diffimage_uncert_masked.fits.gz` |
-| catalogs | each differencer's SExtractor text catalogs, `<detection image>[_negative].txt`, SFFT's two with their extra columns and each a Parquet copy, `<detection image>[_negative].parquet`; SFFT's and ZOGY's Photutils `*_psfcat[_negative].txt`, `*_psfcat_finder[_negative].txt` and `*_psfcat_residual[_negative].fits.gz` (a sign's three only when its catalog was made) |
+| catalogs | each differencer's SExtractor text catalogs, `<detection image>[_negative].txt`, each with `IMAFLAGS_ISO` and `NIMAFLAGS_ISO` ({ref}`ruling <decision-difference-dq-flags>`), SFFT's two with their extra columns and each a Parquet copy, `<detection image>[_negative].parquet`; SFFT's and ZOGY's Photutils `*_psfcat[_negative].txt`, `*_psfcat_finder[_negative].txt` and `*_psfcat_residual[_negative].fits.gz` (a sign's three only when its catalog was made) |
 
 The SFFT SExtractor catalogs carry `dev`'s extra columns, appended as
 `dev` appends them, for every source before the `xsources` prefilter,
@@ -284,8 +298,8 @@ and its original removed; the `diffimages` row names the `.fits.gz`,
 and its checksum is the MD5 of the gzipped file. Everything `dev` does
 not upload (the input copies, SWarp's weight maps, bkgest's scratch
 files, the unmasked ZOGY, S_corr and naive differences, SFFT's
-segmentation maps and the science image's SExtractor catalog) is
-removed before the upload. `packet` finds a difference image's PSF and uncertainty from
+segmentation maps, the science image's SExtractor catalog and the DQ
+flag image) is removed before the upload. `packet` finds a difference image's PSF and uncertainty from
 the image's own file name, so a run published before the trim, with
 plain FITS, or with ZOGY published, reads as before. Trimming and compressing change no pixel: the
 packets of four epochs published both ways had byte-equal cutouts, 781
@@ -417,7 +431,11 @@ run time the job's copies of `_sciimage` and `_diffimage` take the
 science image's `ZPTMAG` instead, which every difference-image catalog,
 SFFT's and the naive subtraction's included, starts from; `_gainmatch`
 stays 0 and the run's stored body is unchanged
-({ref}`ruling <decision-catalog-ab-zeropoints>`). The others, where a
+({ref}`ruling <decision-catalog-ab-zeropoints>`). Likewise the job fills
+`_diffimage`'s `sextractor_flag_image` with its DQ flag image's name,
+which `dev` reads and omits, and passes it with `sextractor_flag_type`
+"OR" to every difference-image run
+({ref}`ruling <decision-difference-dq-flags>`). The others, where a
 value is new with the port or departs from `dev`:
 
 | Setting | Value | Meaning |
