@@ -190,7 +190,10 @@ published catalogs only: `xsources` does not store them. A file without
 `DQ` gets an all-zero flag image, so its columns are 0. SExtractor
 leaves NaN pixels out of an isophote, so the bits of `[intake]
 dq_mask_bits`, whose pixels are NaN, never appear; only the bits the
-mask leaves can
+mask leaves can. Any pixel NaN in the detection image drops its bits,
+not only those of `dq_mask_bits`: the guide-window ghost boxes, the
+science image's own NaNs, the reference's NaN pixels and the pixels
+below the coverage threshold
 ({ref}`ruling <decision-difference-dq-flags>`).
 
 SFFT, `modules/sfft/sfft_rapid_crowded.py`, fits its kernel on the
