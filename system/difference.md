@@ -186,11 +186,11 @@ converted L2 file's `DQ` HDU, every bit, padded to 4089 x 4089 with 0,
 on the grid every difference and detection image shares. Each catalog
 row carries `IMAFLAGS_ISO`, the OR of the flags over its isophote, and
 `NIMAFLAGS_ISO`, the number of its isophote's flagged pixels, in the
-published catalogs only: `xsources` does not store them. SExtractor
+published catalogs only: `xsources` does not store them. A file without
+`DQ` gets an all-zero flag image, so its columns are 0. SExtractor
 leaves NaN pixels out of an isophote, so the bits of `[intake]
 dq_mask_bits`, whose pixels are NaN, never appear; only the bits the
-mask leaves can. A file without
-`DQ` gets no flag image
+mask leaves can
 ({ref}`ruling <decision-difference-dq-flags>`).
 
 SFFT, `modules/sfft/sfft_rapid_crowded.py`, fits its kernel on the
