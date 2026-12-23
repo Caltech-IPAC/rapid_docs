@@ -1,4 +1,4 @@
-# Alert Stream
+# Alerts
 
 RAPID sends its prompt alerts over an Apache Kafka stream. The alert
 schema and the criteria that raise an alert are described under
