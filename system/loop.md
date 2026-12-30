@@ -243,7 +243,8 @@ read, for any reason, is one line on stderr saying why, and the loop exits
 as it would without it. The account's exit codes,
 for `run account`: 1 when its `attention` names a reason a person should
 look (a failed job, a binding refused under the live run, a packet set
-unsent past its send window, an L2 file or a difference unaccounted for),
+unsent past its send window, an L2 file or a difference unaccounted for,
+a packet set issued without a catalog match that could not run),
 else 2 while work is
 outstanding (a job launched or running, a set inside its send window), so
 a caller asks again later, else 0. A packet job sends and stamps its own
