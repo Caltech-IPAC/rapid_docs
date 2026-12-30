@@ -1185,9 +1185,10 @@ script of the chain, `thin_proof.py`, is retired with `associate`.
 ## On SMDC
 
 The SMDC database `rapid` holds the foundation in its `public` schema,
-and the pipeline repository's `docs/foundation-smdc-step.md` is its
-state page: what each of the step's thirteen parts proved and the current
-procedure, the run log left to that file's git history.
+and the pipeline repository's [`docs/runbook.md`](https://github.com/Caltech-IPAC/rapid/blob/main/docs/runbook.md)
+is what an operator does there today. The record of how it was first
+brought up, part by part, is the runbook as run at
+[`940e29b5`](https://github.com/Caltech-IPAC/rapid/blob/940e29b5/docs/foundation-smdc-step.md).
 
 **The schema.** `public` is dropped and recreated from `schema.sql` in
 one transaction, through the pooler, as the database owner. Everything
@@ -1811,7 +1812,7 @@ stage computes it since rapid PR 422.
 
 ### The fixes
 
-Measured 2026-10-24 on SMDC (the fixes, the runbook's part 10), on the wide-area
+Measured 2026-10-24 on SMDC (the fixes, part 10 of the runbook as run at [`940e29b5`](https://github.com/Caltech-IPAC/rapid/blob/940e29b5/docs/foundation-smdc-step.md)), on the wide-area
 simulation's first pointing, SCA 8, in all seven filters, each filter a
 dataset of its own with a new live run: the L2 data-quality flags masked
 at intake (commissioning's rule without SATURATED), the reference PSF

@@ -174,7 +174,7 @@ not the rendered count.
 | A reference is the field's first 25 pass-2 frames by `mjdobs`; `dev` breaks a tie on `mjdobs` (the SCAs of one exposure) by distance from the tile centre, the loop does not | recorded: on 18 fields, 10 identical to Russ's 10/20 references, 8 sharing 22 to 24 of 25 frames |
 | Every difference of the first exposure differenced (2027-10-07 23:52, 18 SCAs) fills the 500-source cap and reads core fraction +0.039 to +0.107 | recorded; the gate holds the sets |
 
-The runbook's part 13 step socsims-1021 holds the numbers, and the
+The bring-up record at [`ea54e65c`](https://github.com/Caltech-IPAC/rapid/blob/ea54e65c/docs/foundation-smdc-step.md), part 13 row socsims-1021, holds the numbers, and the
 [run 158 post](../log/2026-10-27-socsims-1021.md) sets them beside Russ's.
 
 ## OpenUniverse TDS
@@ -226,8 +226,8 @@ alerted; the field rule makes such a detection alertable. The chain
 has been rerun under it only with SFFT's raw catalog published (24 of
 the 410 detected, every one alerted; [difference](difference),
 Measured), so ZOGY under the field rule is not measured here. It is a different test from HLWAS injection, which
-detects 0.94 to 0.98 to AB 25 on sources placed at will. The runbook's
-part 12 step 3 holds the numbers.
+detects 0.94 to 0.98 to AB 25 on sources placed at will. The
+runbook as run at [`940e29b5`](https://github.com/Caltech-IPAC/rapid/blob/940e29b5/docs/foundation-smdc-step.md), part 12 step 3, holds the numbers.
 
 ## Flight data
 
@@ -284,8 +284,8 @@ the loop's earlier field rule; e4 is identical in both):
 - 328 packets on the topic, sent unjudged below the gate's `min_epochs`;
 - every job published on its first attempt and every check clean.
 
-The runbook's part 13 steps flight-first, ref-overlap and gaia-pm hold
-the numbers.
+The runbook as run at [`940e29b5`](https://github.com/Caltech-IPAC/rapid/blob/940e29b5/docs/foundation-smdc-step.md), part 13 steps flight-first,
+ref-overlap and gaia-pm, holds the numbers.
 
 **The difference stage's flight values** (2026-11-10): the overlay sets
 five difference keys to the values the commissioning pipeline runs on
@@ -432,5 +432,6 @@ The sample is the first ten frames of each filter as the reference
 (`before_mjd = 61455.3`, `dev`'s bound) and the next five epochs. Both
 filters ran end to end, every job on its first attempt and every check
 clean: F087 1,818 packets on the topic, F213 1,499 with one set held by
-the gate. The runbook's part 13 step rimtimsim-reader holds the numbers.
+the gate. The runbook as run at [`940e29b5`](https://github.com/Caltech-IPAC/rapid/blob/940e29b5/docs/foundation-smdc-step.md), part 13 step
+rimtimsim-reader, holds the numbers.
 
