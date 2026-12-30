@@ -82,7 +82,7 @@ the [stage contract](stage-contract) page lists what `job run` returns.
 | Code | Meaning |
 |---|---|
 | 0 | Success; also a job published under a run that is not live, the refusal on its row and on standard error |
-| 1 | A refused change group or a job published with its binding refused; `job wait` when a job failed; `run account` when its `attention` names a reason; `run diff` when the two bodies differ; `loop`, `--once` included, when a job of the run failed or was published with its binding refused (a status 0 reference among them) |
+| 1 | A refused change group or a job published with its binding refused; `job wait` when a job failed or was published with its binding refused, unless only because its run is not live; `run account` when its `attention` names a reason; `run diff` when the two bodies differ; `loop`, `--once` included, when a job of the run failed or was published with its binding refused (a status 0 reference among them) |
 | 2 | `job wait`'s `--timeout` passed first; `run account` with nothing under `attention` and work outstanding (ask again later); `loop` drained on request (SIGUSR1) with no failed or refused job, its selection unfinished |
 | 64 | Usage: every argparse parse failure (help exits 0), a missing run, job or group (the foundation's `NotFound`, no other lookup error), an unreadable file, `RAPIDPIPE_OUTPUTS_ROOT` unset, a database configuration error, and `loop` when its first pass finds no stem of the selection under the source root |
 | 65 | A declared input rejected by the stage reading it: difference, reference or import (`CommandExit: <reason>` on the row) |
