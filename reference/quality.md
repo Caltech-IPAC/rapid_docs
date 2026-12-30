@@ -5,7 +5,7 @@ Read from the pipeline's `main` branch at commit `a20a0853`
 `cdf/infobitssci.txt`, `rapidpipe/science/reference/infobits.py`,
 `rapidpipe/products/diffimage.py`, `rapidpipe/foundation/gate.py`,
 `rapidpipe/science/difference/metrics.py` and the `[reference.infobits]`
-and `[gate]` tables of `rapidpipe/settings/foundation-thin.toml`.
+and `[gate]` tables of `rapidpipe/settings/base.toml`.
 
 Three kinds of quality record exist. Each image row carries a `status`
 and an InfoBits mask; a reference has a row of measurements in

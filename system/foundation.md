@@ -68,7 +68,7 @@ run, not the dataset, records the survey and overlay
 ({ref}`ruling <decision-datasets-table>`).
 
 `run create` resolves the body from three layers, low to high. The
-shipped defaults, `rapidpipe/settings/foundation-thin.toml`, hold
+shipped defaults, `rapidpipe/settings/base.toml`, hold
 `dev`'s values and `dev`'s behaviour, with the measured value and its
 reason where a behaviour is new to the rebuild. A dataset's overlay,
 `rapidpipe/settings/datasets/<dataset>.toml` (`--overlay`), holds only
@@ -1108,7 +1108,7 @@ a run whose messages have aged out fails it as never read.
 
 ### Settings of the thin run
 
-The run's body is `rapidpipe/settings/foundation-thin.toml`, one table
+The run's body is `rapidpipe/settings/base.toml`, one table
 per stage, with `dev`'s values where `dev` hard-codes them: the import
 cap `max_sources` (-1, no cap, as `dev`; a non-negative value caps each sign, 0 keeping none); `associate.match_radius` (1.528e-05 degrees),
 `source_flags` (0) and `xsource_flags` (0), with `min_snr` (5), the
