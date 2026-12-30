@@ -944,19 +944,38 @@ member the stage could name.
 
 ## Cross-matches
 
-`ssMatch` runs only when `[alerts] kona_file` names a file; the default
-is empty, and an empty setting skips the KONA prediction import
-entirely, so nothing imports `rapid_kona` in the default path. `NED`
-cross-matching does not run: the packet stage leaves `nedMatches` null,
-where `dev`'s own `ned_match` defaults on. The astroquery reader and
-matcher ported from `dev`'s earlier copy were deleted uncalled (rapid PR
-467), and `dev`'s local HATS mirror of NED is not ported. The
-reference-catalog cross-match (`refMatch`) runs when `[alerts] refcat` is set and the
-input set's `reference-catalog` entry is present.
+The `packet` stage fills six match lists. `gaiaMatches`, `nedMatches`,
+`lvsMatches` and `ssMatches` each run under their own switch, `[packet]
+gaia_match`, `ned_match`, `lvs_match` and `ss_match`, all on as shipped,
+from the catalog copies the dataset names: Gaia from its mirror, NED and
+NED-LVS from the team's copies, and the solar-system predictions from
+the `ss` day at or before the trigger. A switched-on catalog must be
+official for the dataset before a packet job is planned. Once the job
+runs, a match that cannot run leaves its field null for the set, and the
+set still issues ({ref}`ruling <decision-catalog-matches>`); the run's
+account names each catalog this happened to. `refStarMatches` and
+`refGalaxyMatches` come from the reference's mosaic catalog, which is
+required: a catalog that cannot be read fails the job. The radii and
+counts are in the alert packet section above, and the
+[foundation](foundation) page states the stage. What follows is the
+retired stage's record.
+
+`ssMatch` ran only when `[alerts] kona_file` named a file; the default
+was empty, and an empty setting skipped the KONA prediction import
+entirely, so nothing imported `rapid_kona` in the default path. NED
+cross-matching did not run, and `nedMatches` was null, where `dev`'s own
+`ned_match` defaults on: the astroquery reader and matcher ported from
+`dev`'s earlier copy were deleted uncalled (rapid PR 467), and `dev`'s
+local HATS mirror of NED had not been ported. The reference-catalog
+cross-match (`refMatch`) ran when `[alerts] refcat` was set and the
+input set's `reference-catalog` entry was present.
 
 ## Settings
 
-`rapidpipe/settings/alerts.toml`:
+The `packet` stage's settings are the `[packet]` table of the pipeline
+repository's `rapidpipe/settings/base.toml`. What follows is the retired
+stage's record, its `rapidpipe/settings/alerts.toml`, a file that no
+longer exists:
 
 | Setting | Default | `dev` |
 |---|---|---|
