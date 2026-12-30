@@ -86,7 +86,6 @@ the [stage contract](stage-contract) page lists what `job run` returns.
 | 2 | `job wait`'s `--timeout` passed first; `run account` with nothing under `attention` and work outstanding (ask again later); `loop` drained on request (SIGUSR1) with no failed or refused job, its selection unfinished |
 | 64 | Usage: every argparse parse failure (help exits 0), a missing run, job or group (the foundation's `NotFound`, no other lookup error), an unreadable file, `RAPIDPIPE_OUTPUTS_ROOT` unset, a database configuration error, and `loop` when its first pass finds no stem of the selection under the source root |
 | 65 | A declared input rejected by the stage reading it: difference, reference or import (`CommandExit: <reason>` on the row) |
-| 69 | Reserved: declared and not built. No command returns it today |
 | 70 | An unexpected error, logged with its traceback: a stage's own `KeyError` or `IndexError`, a missing dependency, a failed product write; a failed external tool (`ToolFailed`) |
 | 75 | A transient failure: the database unavailable or failing mid-query, a storage or AWS call throttled, timed out or unreachable; Batch retries it |
 
