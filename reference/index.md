@@ -10,6 +10,7 @@ revised in place as the pipeline changes.
 - [Quality columns and InfoBits](quality): the status, InfoBits and quality measurements on each image
 - [Database columns](columns): every table of the database, each column with its type and meaning
 - [Sky tiling](tiling): the fields the sky is divided into, and the HEALPix indexes beside them
+- [Detector footprints and coverage maps](footprints): where an exposure's detectors fall on the sky, and maps of where and when Roman observed
 - [Acronyms](acronyms)
 - [Access](access): what RAPID has published about access to its outputs
 
@@ -20,6 +21,7 @@ products
 quality
 columns
 tiling
+footprints
 acronyms
 access
 ```
