@@ -947,7 +947,9 @@ measured. No set ships with null cutouts or null reference matches.
 the shipped settings, from the catalog copies the run names (`ss`, `dev`'s
 KONA, from the `ss` day at or before the trigger). A match that cannot
 run ships null for the set, the schema's "did not run", with the reason in
-the manifest, and the set still issues. The difference image is measured with its own PSF
+the manifest, and the set still issues
+({ref}`ruling <decision-catalog-matches>`); the run's account names each
+catalog this happened to. The difference image is measured with its own PSF
 and uncertainty map.
 
 ### The reader
