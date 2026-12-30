@@ -63,7 +63,9 @@ telescope's frame, written from pysiaf 0.30.0, which carries the SOC's
 aperture-file release PRDOPSRSOC-016. The package reads that file and
 does not import pysiaf, because pysiaf 0.29.0 carries the detector
 positions from before launch and a footprint should not depend on which
-of the two an environment holds.
+of the two an environment holds. The file is temporary: the pipeline's
+Python environment pins pysiaf 0.29.0, and once that pin is at 0.30.0
+or later the package reads pysiaf and the file goes.
 
 ## Coverage maps
 
