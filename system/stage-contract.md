@@ -83,7 +83,7 @@ without publishing.
 ### Settings
 
 A stage's settings are its table in the run's settings body, for
-example `[reference]` in `rapidpipe/settings/foundation-thin.toml`. The
+example `[reference]` in `rapidpipe/settings/base.toml`. The
 body is stored whole on the run when the run is created, so there is no
 overlay and no resolution at run time; a retune is a new run.
 Algorithm parameters belong in settings, with `dev`'s values where

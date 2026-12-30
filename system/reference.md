@@ -222,7 +222,7 @@ the measurement's error.
 
 ## Settings
 
-The run's `[reference]` table in `rapidpipe/settings/foundation-thin.toml`
+The run's `[reference]` table in `rapidpipe/settings/base.toml`
 holds one subtable per `dev` ini section, with `dev`'s values:
 
 | Table | Holds |

@@ -422,7 +422,7 @@ outside the image's own field.
 
 ## Settings
 
-The run's `[difference]` table in `rapidpipe/settings/foundation-thin.toml`
+The run's `[difference]` table in `rapidpipe/settings/base.toml`
 holds `max_sources` (-1, no cap; a non-negative value keeps the
 brightest that many per sign, 0 none, and anything below -1 is refused), `dev`'s fit-position bounds, and one
 subtable per `dev` ini section with `dev`'s values. The tool tables

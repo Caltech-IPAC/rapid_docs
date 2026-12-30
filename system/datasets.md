@@ -29,10 +29,12 @@ A recipe is an overlay for a run that recurs. It lives under
 key in which its runs differ from the shipped base, so no hand `--set`
 list rides beside it. Its header names what a launch still supplies,
 because each belongs to one run or names a place: the source root, the
-reference bound, the survey, the selection and the imports. Five exist:
-`smoke`, the four-file check of a pipeline image, and `rally-cosmos`,
-`rally-hltds`, `rally-hltds-injected` and `rally-kepler`, each read from
-the stored body of its December 2026 run (352 and 346 to 349).
+reference bound, the survey, the selection and the imports. Two exist:
+`smoke`, the four-file check of a pipeline image, and `flight`, the
+settings production's first label and flight's scratch runs are made
+with. The recipe `flight` is not the dataset overlay `flight.toml`
+tabled below: the two share most of their keys, and the recipe's header
+names the nine on which they resolve to different values.
 `rapidpipe run diff` ([tool](tool)) compares a stored run with a recipe;
 a recipe matches a run when it prints nothing.
 
@@ -318,7 +320,7 @@ all lie in the 22% of e4 that the reference does not cover. Of the
 (+0.0097, −0.0125) equal the uninjected run 178's (+0.0097, −0.0122).
 
 **The injected HLTDS set, `flight-1062-inj1`** (planned 2026-11-25; run
-348 of 2026-12-10, the `rally-hltds-injected` recipe, ran a later
+348 of 2026-12-10, at the `flight` recipe's settings, ran a later
 injected set of the program, `flight-1062-inj4/l2/`, under the bound
 61314.0, which this page does not yet describe): program 1062, CAR-915's High Latitude Time Domain Survey
 demonstration over the Euclid Deep Field South, all six of its filters
