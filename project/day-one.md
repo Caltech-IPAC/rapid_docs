@@ -98,18 +98,21 @@ holds the environment, the reference bounds and the checks.
 
 ## What needs Project-Admin today
 
-`Project-Admin` is the SMDC role for IAM-scope stacks. Operators hold
-`Project-Power-User` (`rapid_systems` `docs/team-access-policy.md`).
-Read from the tips of the three repositories on 2026-10-27:
+`Project-Admin` is the SMDC role for IAM-scope stacks. A member of the team
+is an Operator or a User, and each group's workstations carry its instance
+role (`rapid_systems`' README, People). Read from the tips of the three
+repositories on 2026-12-30:
 
 | Step | Who can do it today |
 |---|---|
 | The SMDC login and the `smdc-aws-roman-rapid` account | SMDC support |
 | Membership of `IPAC-SW` | an owner of the organization |
 | One epoch locally, a pull request, CI | anyone with the two checkouts and a RAPID host |
-| Building an image for a merged commit and registering its `rapid-rebuild` job-definition revision | `Project-Admin`: the release hook's change set carries `CAPABILITY_NAMED_IAM` (`rapid_systems` `cloudformation/release-hooks/`) |
-| Submitting a night's jobs to Batch from your workstation | you: a night runs under your own workstation's instance role, with no administrator profile (`rapid_systems` `docs/workstation-submission.md`); a new workstation's role joins the submitter roster by a stack deploy by `Project-Admin` |
-| A schema statement on the team's database, or a fresh schema | the database host's `postgres`, by `Project-Admin` |
+| Building an image for a merged commit and registering its `rapid-pipeline` job-definition revision | an Operator, on an Operator host: `rapidctl pipeline build <commit>` |
+| Submitting a scratch run's jobs to Batch from your workstation | you: the workstation's instance role carries the grant, with no `AWS_PROFILE` set (the runbook's section The environment) |
+| Submitting a production run's jobs | an Operator, from an Operator host |
+| A dated schema file on the team's database | an Operator, from an Operator host: `rapidctl db apply` |
+| The control stack: the deploy role, the guard on the kept stores and the alert topic | `Project-Admin` |
 
 Open, and not promised here:
 
