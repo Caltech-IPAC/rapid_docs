@@ -8,8 +8,9 @@ six numbers with a spread, a tolerance for each. When a number falls
 outside its spread, the gate is red, and the alert topic says so. It exists
 because the 2026-10-24 SFFT regression (core fraction +0.252 against
 +0.003, false positives 385 against 228 an epoch) merged without anyone
-seeing it: the science-drift workflow is a report, and nothing ran
-`check_run.sh` on a schedule.
+seeing it: nothing ran `check_run.sh` on a schedule. The guard that
+watched `dev`, and the `ported-from:` headers it read, are gone from
+`main`.
 
 ## What runs
 

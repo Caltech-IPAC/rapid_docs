@@ -222,8 +222,8 @@ them. `run(job)` is the one contract.
 `reference` and `difference` were ported to `run(job)`, and the port set the
 pattern: the module's settings file becomes the stage's table in the
 run's body, its old entry point, selftest module and fixtures are
-deleted rather than kept beside the new one, and the science modules
-keep their `# ported-from:` pins on `dev`.
+deleted rather than kept beside the new one. The science modules carry
+no `# ported-from:` headers, and nothing watches `dev`.
 
 ## What this replaces
 

@@ -105,7 +105,7 @@ page or ruling states why.
 | exit codes 64 and above are errors | `rapidpipe/exitcodes.py`: 0, 1, 2, 64, 65, 69, 70, 75; a tool's nonzero exit fails the job with 70; a transient failure exits 75; `loop` exits 1 for a failed or refused job and 64 when its first pass admits nothing | changed | {ref}`a tool's nonzero exit fails the job <decision-tool-exit-checked>`; [stage contract](stage-contract.md#exit-codes) |
 | per-stage `.out` log files in `/work` | one `rapidpipe.log` line shape to stderr, in UTC, which Batch sends to CloudWatch | changed | no recorded reason; [observability](observability.md#the-line) |
 | test entries per date (`dev/*_tests.rst`) | `tests/unit`, `tests/db`, `tests/cli`; `scripts/validate_run.py` and `scripts/check_run.sh` per run | changed | no recorded reason |
-| branch from `dev`, pull request to `dev` | branch from `main`, pull request to `main`, green CI; a `ported-from:` pin on every ported module, and `scripts/science-drift.sh` listing unported `dev` commits | changed | {ref}`the dev-to-rebuild science flow <decision-science-flow>` |
+| branch from `dev`, pull request to `dev` | branch from `main`, pull request to `main`, green CI; `dev` is not a source of changes, and `main` has no drift guard and no `ported-from:` headers | changed | {ref}`the dev-to-rebuild science flow <decision-science-flow>` |
 
 ## What has no counterpart
 
