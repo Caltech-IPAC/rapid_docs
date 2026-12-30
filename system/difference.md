@@ -6,8 +6,7 @@
 names, with ZOGY (unless `[difference.zogy] run_zogy` is false) and with
 SFFT, catalogs both, and declares SFFT's positive difference image and
 source set for the publisher: SFFT's is the only difference image
-registered ({ref}`ruling <decision-sfft-only-registered>`; `[difference] diff_flavor`, which let a run publish
-ZOGY's, is retired). ZOGY's PSF-fit catalogs stay under the prefix as
+registered ({ref}`ruling <decision-sfft-only-registered>`). ZOGY's PSF-fit catalogs stay under the prefix as
 diagnostics, and
 the naive subtraction runs as `dev` runs it but makes no PSF-fit catalog
 ({ref}`decision <decision-naive-no-psfcat>`). The stage ports the science of `dev`'s
@@ -443,14 +442,13 @@ value is new with the port or departs from `dev`:
 
 | Setting | Value | Meaning |
 |---|---|---|
-| `diff_flavor` | retired | once the published differencer, `"sfft"` or `"zogy"`; only SFFT's image is registered now ({ref}`ruling <decision-sfft-only-registered>`), so a run or overlay naming it is refused and a run body from before may carry only `"sfft"` |
 | `[difference.paths] python`, `[difference.sfft] python_cmd`, `activate_cmd` | empty | ZOGY and SFFT run in the stage's own interpreter; `dev` hard-codes `python3.11` and its own SFFT environment |
 | `[difference.paths] bkgest_code`, `bkgest_include_dir` | `bkgest`, `/opt/rapid/share/bkgest` | bkgest as the pipeline image installs it, where `dev`'s `/code/c` tree is absent |
 | `[difference.paths] work_subdirectory` | `diff` | the working directory under the attempt's prefix |
 | `[difference.awaicgen] zprefimg` | empty | an override of the reference zero point; empty reads the reference's `MAGZP` |
 | `[difference.zogy] astrometric_sigma` | 0.0 | ZOGY's astrometric inputs, 0.0 as `dev` overrides them |
 | `[difference.zogy] run_zogy` | true | ZOGY runs, as `dev`'s `[ZOGY] run_zogy`; false skips its images and catalogs (bits 0 and 1 never set) ({ref}`ruling <decision-run-zogy>`) |
-| `[difference.sfft] run_sfft`, `crossconv_flag` | true, true | SFFT runs under `dev`'s OpenUniverse block (cross-convolution, segmentation, gain-match catalogs, bsmask 50 / 100), the base's for every dataset ({ref}`ruling <decision-sfft-block-base>`); `run_sfft` must be true, as `dev`'s, and false fails the settings check ({ref}`ruling <decision-sfft-only-registered>`); a dataset's overlay may carry its own values: GBTDS and RimTimSim carry `dev`'s socsims block ({ref}`GBTDS <decision-gbtds-sfft-socsims>`, {ref}`RimTimSim <decision-rimtimsim-sfft-socsims>`) and the flight overlay `crossconv_flag` false ({ref}`ruling <decision-flight-crossconv-off>`, [datasets](datasets)) |
+| `[difference.sfft] crossconv_flag` | true | SFFT always runs ({ref}`ruling <decision-sfft-only-registered>`), under `dev`'s OpenUniverse block (cross-convolution, segmentation, gain-match catalogs, bsmask 50 / 100), the base's for every dataset ({ref}`ruling <decision-sfft-block-base>`); a dataset's overlay may carry its own values: GBTDS and RimTimSim carry `dev`'s socsims block ({ref}`GBTDS <decision-gbtds-sfft-socsims>`, {ref}`RimTimSim <decision-rimtimsim-sfft-socsims>`) and the flight overlay `crossconv_flag` false ({ref}`ruling <decision-flight-crossconv-off>`, [datasets](datasets)) |
 | `[difference.sfft] sfft_zero_margin` | empty; flight 2 | commissioning's kernel-fit masking, not in `dev`: pixels that are 0 in either image (the stage's NaN fill) and those within this many pixels of one are left out of SFFT's kernel fit; empty leaves the option off the command ({ref}`ruling <decision-sfft-kernel-masking>`) |
 | `[difference.sfft] sfft_bsmask_isoarea`, `sfft_bsmask_isofactor` | empty, empty; flight 2000, 2.0 | commissioning's: catalog sources with `ISOAREA_IMAGE` at or above the area are also masked, radius the larger of the bsmask radius and the factor times `sqrt(ISOAREA_IMAGE / pi)`, for a star whose missing saturated core leaves `FLUX_MAX` low; the factor is passed only with the area ({ref}`ruling <decision-sfft-kernel-masking>`) |
 | `[difference.sumrat]` | `stamp_size` 5, `filter_size` 3, `lower_median` false | `dev`'s `[SUMRAT]`; `false` takes the mean of the two middle values of an even count, so pure noise's sumrat is about 0, where ZTF's median is biased to about −0.32 |
@@ -458,7 +456,6 @@ value is new with the port or departs from `dev`:
 | `[difference.sources_database_prefilter]` | `sumrat_prefilter_threshold` 0.4, `rb_prefilter_threshold` 0.0, `snr_prefilter_threshold` `""` | the `sources`' cuts, both signs, in this job and the import, kept apart from the `xsources`' ({ref}`ruling <decision-sources-prefilter>`): sumrat and the 2 px edge (`""` applies neither), a finite rb at or below 0.0, a PSF-fit S/N at or below the threshold when one is set; `""` is no such cut, and the S/N one ships off until a run has measured its cost |
 | `[difference.xsources_database_prefilter]` | `sumrat_prefilter_threshold` 0.4, `rb_prefilter_threshold` 0.0, `snr_prefilter_threshold` 5.0 | `dev`'s `[DATABASE_PREFILTER]`, the `xsources`' cuts and the selection of the xsources the PSF fits run on; `""` is no such cut |
 | `[difference.naive_diffimage] naive_diffimage_flag` | true | the naive subtraction runs, a diagnostic; false skips its image and catalogs, as `dev`'s |
-| `[difference.fake_sources] inject_fake_sources_flag` | false | fake-source injection is not ported; true is refused |
 | `reference_psf` | `"measured"` | the reference PSF the differencers are given: `"measured"`, from the resampled reference's stars; `"science"`, the science PSF for both images, for a field whose reference stars cannot be measured (the GBTDS bulge, [datasets](datasets)); or `"precomputed"`, the row of the run's `reference_psf_set`, `dev`'s static reference PSF as an option (flight) ({ref}`ruling <decision-reference-psf-precomputed>`); the resampled reference's PSF is measured under every mode, for `infobitssci` bit 12 ({ref}`ruling <decision-infobitssci-gate>`) |
 | `reference_psf_set` | `""` | the imported reference PSF set the run reads, by name; `"precomputed"` with none is refused at `run create` ({ref}`ruling <decision-precomputed-needs-set>`), and under `"measured"` a set named is the fallback ({ref}`ruling <decision-reference-psf-fallback>`) |
 | `[difference.statistics] clip_correction_seed` | 0 | seeds the clipped-statistics correction's random draw; negative is `dev`'s unseeded draw |
@@ -582,5 +579,4 @@ SFFT's positive PSF-fit catalogs are now 71% of that job.
 - Whether the naive subtraction keeps running now that its PSF-fit
   catalogs, and so its two catalog-outcome bits, are gone; its image
   and SExtractor catalogs remain, and turning it off is a settings
-  change. The `[psfcat_diffimage] output_naive_psfcat_*` keys are read
-  by nothing.
+  change.

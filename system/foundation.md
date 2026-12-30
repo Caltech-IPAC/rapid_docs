@@ -253,19 +253,16 @@ objects, under the same field locks, and records the outcome as
 `xreconcile`. The two tables are split by field and read like `objects`
 and `memberships`: `xobjects_in`, `xobjects_of`, `xmemberships_in`,
 `xmemberships_of` and `xobjects_official_in`. They feed alert
-production by default: `[packet] alert_catalog = "xsources"` makes
-packets and forced photometry from `xsources`, `xobjects` and
-`xmemberships`, and `"sources"` from `sources`, `objects` and
-`memberships` ({ref}`ruling <decision-packets-from-xsources>`).
+production: packets and forced photometry are made from `xsources`,
+`xobjects` and `xmemberships` ({ref}`ruling <decision-packets-from-xsources>`).
 
 `xsources` are always loaded. `sources` records are loaded unless
 `[difference] skip_loading_sources_records` is true
 ({ref}`ruling <decision-skip-sources>`). With it true, the job still
 declares its source set, with no rows, so the set's binding opens and
 its `xsources` are official through it. Nothing is then associated (no
-`objects` or `memberships`), the epoch's packet set is empty under
-`[packet] alert_catalog = "sources"` (under `"xsources"` it is made from
-the xsources as usual), and the quality metrics are still those of the
+`objects` or `memberships`), the epoch's packet set is made from
+the xsources as usual, and the quality metrics are still those of the
 set the job computed.
 A value the computation cannot produce, where `dev` writes `-999` (a
 stamp off the image, a source not fitted or with nothing left to fit, a
@@ -768,7 +765,7 @@ image. Each simplification keeps the shape of the full stage.
 | `psf` | one L2 file's metadata and the CRDS ePSF reference it names (the dataset's overlay names it for RimTimSim; OpenUniverse's is drawn with galsim.roman) | the science PSF; one `psfs` row | a PSF per position on the detector |
 | `reference` | the field's `l2files` rows for one filter and SCA, before the run's reference bound when it has one; with `[reference.psfcat] enabled`, the `psfs` rows `[difference] reference_psf` calls for at its filter and scope SCA | the awaicgen mosaic with its coverage and uncertainty maps and SExtractor catalog; `refimages`, `refimimages` (one row per coadded L2 row) and `refimcatalogs`; with the catalog on, the Photutils PSF-fit catalog (`cattype` 2) and, under `"measured"`, the measured PSF's 18 `psfs` rows of set `refimage-<field>-<filter>`; a status 0 reference refuses its own binding | the Photutils catalog in the base settings, so there the grade's bits from it and the PSF |
 | `difference` | one epoch's `l2files` row, a `refimages` row with its mosaic catalog, the science `psfs` row and, when the run names a reference PSF set, that set's reference `psfs` row; the dataset's objects and xobjects of every run in the fields its sources fall in and their neighbours, read at execution and recorded | SFFT's gzipped positive difference image, the only one registered, its uncertainty, the mask, both differencers' uncapped catalogs (ZOGY's unless `run_zogy` is false; SFFT's with `dev`'s sumrat, nneg and nbad) and the files `packet` reads beside the image, naive run only for its outcome bits; `diffimages` and the `sources` set, mapped exactly as the import maps `dev`'s, through the run's `[difference.sources_database_prefilter]`; `xsources`, `dev`'s from both SExtractor catalogs, uncapped; `objects` founded here and this epoch's `memberships`; `xobjects` founded here and this epoch's `xmemberships`, from its `xsources`; the RuBR-AT score of both signs' PSF-fit catalogs and the xsources ({ref}`ruling <decision-reliability-scored>`) | nothing |
-| `packet` | the epoch's source set, the science PSF, the dataset's Gaia mirror, the reference and its mosaic catalog; read at execution and recorded: the triggers' xobjects and official xmembers (objects and members under `[packet] alert_catalog = "sources"`), their exposures, the window's difference and science images, the official `forced` rows and the mirror's leaves and row groups under the chip's cone | `packets/<expid>-<sca>-<fid>.avro` at schema 00.07, the `packets.parquet` index, `forced.parquet`, `external.parquet`; as its last act, the set on the Kafka topic | NED, NED-LVS and solar-system matches |
+| `packet` | the epoch's source set, the science PSF, the dataset's Gaia mirror, the reference and its mosaic catalog; read at execution and recorded: the triggers' xobjects and official xmembers, their exposures, the window's difference and science images, the official `forced` rows and the mirror's leaves and row groups under the chip's cone | `packets/<expid>-<sca>-<fid>.avro` at schema 00.07, the `packets.parquet` index, `forced.parquet`, `external.parquet`; as its last act, the set on the Kafka topic | NED, NED-LVS and solar-system matches |
 | reader, outside the pipeline | a packet set's Avro and its official index and forced rows | a validation report | nothing |
 
 Every stage reads its inputs the same way whoever made them, so
@@ -884,14 +881,11 @@ reconcile is rebased to the surviving object's origin.
 ### packet
 
 `packet` is a port of `dev`'s alerts package at schema 00.07, one job
-per official source set, in any order. It reads the catalog
-`[packet] alert_catalog` names: `"xsources"` (shipped) reads the set's
-`xsources` and the `xobjects` and `xmemberships`, `"sources"` the
-`sources`, `objects` and `memberships`
-({ref}`ruling <decision-packets-from-xsources>`). The rest of this
-section states the `"sources"` reading; under `"xsources"` read
-xsource, xobject and xmembership for source, object and membership,
-with the `diaSource` mapping the ruling gives. Every source the run's
+per official source set, in any order. It reads the set's
+`xsources` and the `xobjects` and `xmemberships`
+({ref}`ruling <decision-packets-from-xsources>`). In the rest of this
+section, source, object and membership mean xsource, xobject and
+xmembership, with the `diaSource` mapping the ruling gives. Every source the run's
 `[associate]` table accepts that is a member of an object triggers a
 packet, and under association by the source's field every accepted
 source is a member, so every accepted detection is alertable wherever
@@ -1122,8 +1116,7 @@ rebuild's own S/N cut on the sources associated, which `dev` does not make; `pac
 `prv_window_days` (365.25), `forced_window_days` (30),
 `gaia_radius_arcsec` (1) with `gaia_max_matches` (3), and
 `refcat_radius_arcsec` (5) with `refcat_max_matches` (3). `[packet]` adds
-`max_alerts` (2000, `dev`'s cap per chip) and `alert_catalog`
-(`"xsources"`). `[reference]`
+`max_alerts` (2000, `dev`'s cap per chip). `[reference]`
 and `[difference]` carry `dev`'s ini sections as subtables, one per
 section, with `dev`'s values (`min_frames` 2 and `max_frames` 25 among
 them); `[difference]` adds `max_sources` (-1, no cap, as `dev`; a
@@ -1583,8 +1576,8 @@ exit status is 1 on a failure and 2 when a check did not complete.
 so by default it examines one set with its recorded predecessors and
 refuses `--full` above 20 million rows. Two pieces were cut: the
 validation script's embedded serial call of the reader, which the
-reader step ran again, and the `catalog` check, which under
-`alert_catalog = "xsources"` examined no row and passed. Nothing yet
+reader step ran again, and the `catalog` check, which examined
+no row and passed, since packets are made from the xsources. Nothing yet
 checks the contract of the `xobjects` and `xmemberships` catalog.
 `--twice A,B` stays in `validate_run.py`: it needs two executions of
 one key made for it. `check_run.sh` is kept for its callers, not for
@@ -2080,8 +2073,6 @@ cold queue.
   per epoch kept 500 sources (the cap then in force) and 169 to 173 packets.
 - The meaning of `nDiaSources` in the 00.07 schema's own documentation,
   which is `dev`'s; changing it is a schema change for the team.
-- `packet.edge_pixels` is in the thin run's settings and read by no
-  stage, since no two-pixel edge rule exists in `dev`'s alerts code.
 - The record pins a job's image digest and settings hash but not the
   schema it ran against. Schema changes are dated SQL applied by hand,
   nothing applies them at release time, and the dated files do not
