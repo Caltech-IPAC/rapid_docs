@@ -72,8 +72,9 @@ the settings or the image change ([datasets](datasets)).
 2. **The run.** `run create` resolves the settings once, from the base,
    the dataset's overlay and the `--set` values, and prints the run's id.
    The source root and the bound are the two keys the base leaves
-   absent, so they always come by `--set`. Other filters' bounds are in
-   the runbook, part 9 step 2.
+   absent, so they always come by `--set`. The other filters' and
+   datasets' bounds are in the pipeline repository's
+   [runbook](https://github.com/Caltech-IPAC/rapid/blob/main/docs/runbook.md), A run.
 
    ```sh
    RUN=$(rp run create --who "$USER" --why "<why this night>" --revision $REV \

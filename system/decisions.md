@@ -281,7 +281,7 @@ matched to no truth row. Difference seconds are unchanged.
 
 
 Ben's rulings of 2026-10-24 04:00 to 04:40 UTC on the second
-iteration (the pipeline repository's runbook, part 11). The [foundation](foundation) and
+iteration (the pipeline repository's runbook as run at [`940e29b5`](https://github.com/Caltech-IPAC/rapid/blob/940e29b5/docs/foundation-smdc-step.md), part 11). The [foundation](foundation) and
 [difference](difference) pages state the rules they set.
 
 (decision-bright-star-flag)=

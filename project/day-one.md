@@ -92,10 +92,9 @@ doc-first rule are the gate. Changes to this site follow
 
 The loop page's [Starting a night](../system/loop.md#starting-a-night)
 is the recipe. A night runs against the team's database and the Batch
-queue, from a checkout of `main` on a RAPID host. The runbook's
-Current procedure, in the pipeline repository's
-[`docs/foundation-smdc-step.md`](https://github.com/Caltech-IPAC/rapid/blob/main/docs/foundation-smdc-step.md),
-holds the environment and the checks.
+queue, from a checkout of `main` on a RAPID host. The pipeline repository's
+runbook, [`docs/runbook.md`](https://github.com/Caltech-IPAC/rapid/blob/main/docs/runbook.md),
+holds the environment, the reference bounds and the checks.
 
 ## What needs Project-Admin today
 
