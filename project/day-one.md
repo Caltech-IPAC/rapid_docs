@@ -16,8 +16,7 @@ them. Three repositories are involved:
 RAPID runs in an SMDC AWS account. Sign in to the
 [SMDC AWS portal](http://aws.sciencecloud.nasa.gov/) and check that
 `smdc-aws-roman-rapid` is listed. If it is not, email
-support@smce.nasa.gov. This is the first step of `rapid_systems`'
-README, Setup.
+support@smce.nasa.gov.
 
 ## The infrastructure checkout
 
@@ -30,11 +29,15 @@ it. An owner of that organization adds you.
 git clone git@github.com:IPAC-SW/rapid_systems.git
 ```
 
-Its README, Setup, then walks you through `RAPID_USER`, the `rapid`
-command, SSH to your own workstation (a Personal EC2 on SMDC) and the
-software on it. The managed Python environment on every RAPID host is
-`/opt/rapid/conda/envs/rapid` (that README, Python environments). The
-runbook's `$PY` is its `python3`.
+An Operator adds you to the roster, which makes your login and your own
+workstation (a Personal EC2 on SMDC). How you connect to it depends on
+your group, Operator or User (`rapid_systems`' README, People). A User
+follows the pipeline README's
+[Connecting from a laptop](https://github.com/Caltech-IPAC/rapid/blob/main/README.md#connecting-from-a-laptop),
+which needs no checkout of `rapid_systems`. An Operator uses the `rapid`
+command from this checkout (the same README, Using an environment). The
+managed Python environment on every RAPID host is
+`/opt/rapid/conda/envs/rapid`. The runbook's `$PY` is its `python3`.
 
 ## The pipeline checkout
 
@@ -57,7 +60,7 @@ git clone --filter=blob:none git@github.com:Caltech-IPAC/rapid.git
 
 ## One epoch on your workstation
 
-Run this on your workstation, the Personal EC2 from Setup above, not on a
+Run this on your workstation, the Personal EC2 described above, not on a
 laptop: the image pull below is granted to RAPID hosts through their
 instance roles.
 
@@ -116,8 +119,9 @@ repositories on 2026-12-30:
 
 Open, and not promised here:
 
-- **A second `Project-Admin`** is required by the access policy, and no
-  one is designated yet.
+- **A second `Project-Admin`** is required by the specification
+  ([Constraints](../system/specification.md#constraints)), and no one is
+  designated yet.
 - **The access question** for each member and tier is one of the team's
   [questions for its first week](../system/migration.md#questions-for-the-teams-first-week),
   as is who builds the next image.
