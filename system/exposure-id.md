@@ -346,9 +346,8 @@ loop's plans under every selector, `inspect_run.py`, `compare_runs.py`,
 before, and the migrated schema equal to a fresh `schema.sql`'s (48
 checks, 48 held, 2026-11-20).
 
-At the landing the nightly drift's `loop --expids` in `rapid_systems`
-(`cloudformation/op-nightly-drift.sh` and its rendered copy in
-`rapid-fleet-maintenance.yaml`) changes to `--exposures` with the image
-whose flags it matches. Truth files written before the change carry
+The loop selects by `--exposures`, and nothing in `rapid_systems` passes
+it: the nightly drift script there was removed on 2026-12-02, and
+[the drift gate](drift) is run by hand. Truth files written before the change carry
 packed ids and are read through `completeness.py`'s legacy mapping; a
 new injection writes names.

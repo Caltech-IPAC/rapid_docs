@@ -663,14 +663,18 @@ read by every consumer: the offline-replay gate, the RPM smoke test and
 the fixtures. (Ben, 2026-10-08)
 
 (decision-python-relock)=
-**Re-lock cadence**: the environment is re-locked weekly, Wednesday at
-04:00 UTC, the Wednesday chain's slot after the pins bump, and on any
-push to main that changes its inputs. The re-lock pull request merges
-itself once validation is green on it and the envhouse build has
-imported every module on the import list offline. This reopened the
-earlier rule that a re-lock is never merged automatically: the import
-proof is the gate that rule lacked. (Ben, 2026-10-08 for the automatic
-merge; weekly 2026-11-07 19:07 UTC, replacing monthly)
+**Re-lock cadence**: rapid solves the lock weekly, Tuesday at 22:00 UTC,
+or by hand; a push that changes the dependency list does not start a
+solve. A changed lock is a pull request that merges itself once both of
+rapid's test suites pass on it. rapid_systems looks for a new lock
+weekly, Wednesday at 04:00 UTC, or by hand, and takes it only from a
+commit of rapid's `main` that both suites passed on. Its own pull request
+merges itself once its checks are green and the envhouse build has
+imported every module on the import list offline. That import proof is
+the gate the earlier rule, that a re-lock is never merged automatically,
+lacked. (Ben, 2026-10-08 for the automatic merge; weekly 2026-11-07
+19:07 UTC, replacing monthly; the solve in rapid, 2026-12-30, by
+{ref}`one list and one lock <decision-python-lock-in-rapid>`)
 
 (decision-python-lock-in-rapid)=
 **One list and one lock, in rapid**: rapid owns the environment's
