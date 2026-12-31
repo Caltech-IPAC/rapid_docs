@@ -242,8 +242,20 @@ bucket under `flight-1049/` with a manifest (the source prefix is the
 run's `intake.source_root`). WFI02 was taken because every WFI01 row of
 the program names a placeholder guide star.
 
-Flight L2 reaches its source root from MAST by
-`scripts/stream_l2_files.py`, outside the pipeline and before any run.
+Production chooses its flight images by the scope record, the table
+`scope_entries` in the pipeline database. Each entry has a name, a mark
+(`process` or `hold`) and conditions on program, filter, detector,
+exposure type and exposure start. The fetch duty keeps a copy of every
+file version that a `process` entry matches. The arrivals duty then marks
+each delivered file by the first entry, in order, that matches it; a
+`process` entry marks only the first version of a file, once its copy is
+kept. An operator adds or ends an entry with `rapidpipe vpo scope`
+([tool](tool)), giving a reason, and the duties follow it at their next
+pass, so adding a field needs no code release
+({ref}`ruling <decision-scope-record>`).
+
+For trials outside production, flight L2 reaches a source root from MAST
+by `scripts/stream_l2_files.py`, outside the pipeline and before any run.
 It lists a program's guided WFI imaging L2 files through MAST's Roman
 mission search, cut by filter, detector, pass, segment, visit or MJD
 when asked, and writes each, `<fileSetName>_cal.asdf`, under the source

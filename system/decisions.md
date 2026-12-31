@@ -678,6 +678,13 @@ dependency list and its lock, and rapid_systems builds the rapid-python
 RPM from a lock that rapid's own test suites have passed.
 (Ben, 2026-12-30)
 
+(decision-scope-record)=
+**Scope is an operations record**: which flight images production
+fetches and processes is held as entries in the pipeline database, added
+and ended by an operator's command with a reason, apart from the settings
+that change what a job computes ([datasets](datasets), Flight data).
+(Ben, 2026-12-30)
+
 (decision-python-envhouse-retirement)=
 **Envhouse retirement deferred**: the envhouse, now a wheelhouse, stays
 until build on change has run for a few releases. (Ben, 2026-10-08)
