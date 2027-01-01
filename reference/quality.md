@@ -182,6 +182,14 @@ measure, for too few stars or no sources, is absent, never zero.
 | `sci_star_sigma_px` | the median second-moment width of the registration stars on the science image, beside the ePSF's `sci_psf_sigma_px` |
 | `n_sources_near_bright_px`, `n_sources_ring_snr_gt20` | sources near a bright reference pixel, and bright sources in a ring around the brightest stars, two counts of subtraction residuals |
 
+The stars behind `core_fraction`, `ring_fraction` and, when the job takes
+them from the reference mosaic's catalog, the registration offset are the
+30 brightest that are isolated, clear of the edge and without a hole in the
+core: no pixel masked in the science image or uncovered in the reference
+within the core radius, 2.5 px, of the star's measured centroid. A star
+with one is passed over and the next one down is asked, among the 2,000
+brightest. On flight a saturated core is masked, so a saturated star has one.
+
 ## The quality gate
 
 The quality gate holds a difference image's alerts back, unsent, when

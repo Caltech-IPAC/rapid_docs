@@ -105,8 +105,12 @@ its ratio to the science PSF's, the core (within 2.5 pixels) and ring
 isolated stars (when the job measures no reference PSF, under `"science"`,
 `"precomputed"` or a fallback, the residual, ring and registration stars are the reference
 mosaic's SExtractor catalog mapped onto the science grid, the registration
-stars the residual stars' rule applied to it), the noise correlation, the usable fraction (finite and
-covered pixels), the candidates before the cap and the sources after it,
+stars the residual stars' rule applied to it; a star with a hole in its
+core is passed over and the next one down the list takes its place, a hole
+being a pixel masked in the science image or uncovered in the reference
+within 2.5 pixels of the centroid the number uses, which a saturated star
+has on flight, where a saturated core is masked), the noise correlation,
+the usable fraction (finite and covered pixels), the candidates before the cap and the sources after it,
 those above S/N 20, and the share on a reference-catalog source within 3
 pixels. The database's `job_metrics` view exposes every job's metrics by
 run, stage and scope, and `scripts/inspect_run.py` renders them per run,
