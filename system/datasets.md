@@ -46,6 +46,7 @@ a recipe matches a run when it prints nothing.
 | RimTimSim, the 2026-06-22 delivery (one bulge field, SCA 2, F087 and F213) | `rimtimsim-260622.toml` | RimTimSims | 2026-10-24 |
 | Flight, every program; first program 1049 ('RAPID CAR-198 Implementation'), F158 WFI02 | `flight.toml` | CAR198 | 2026-10-25 |
 | SOC simulation r00340 with `dev`'s fake sources, as `dev`'s socsims lite FITS (Russ Laher's 10/20 and 10/21/2026 tests) | `gbtds-r00340-fakesrc.toml` | GBTDS | 2026-10-27 |
+| RAPID's own simulations, made by the team's rapid-sims tool (first set: one high-latitude field, WFI01 and WFI07, F158) | `rapid-sims.toml` | rapid-sims | 2027-01-01 |
 
 ## HLWAS, r00342
 
@@ -447,3 +448,36 @@ clean: F087 1,818 packets on the topic, F213 1,499 with one set held by
 the gate. The runbook as run at [`940e29b5`](https://github.com/Caltech-IPAC/rapid/blob/940e29b5/docs/foundation-smdc-step.md), part 13 step
 rimtimsim-reader, holds the numbers.
 
+## RAPID's own simulations
+
+Images the team simulates itself with its rapid-sims tool, on sky and
+observing sequences of its choosing, for what flight has not observed and
+no delivered simulation covers. The tool makes L2 files the way the SOC
+made its simulations: romanisim 0.16.0 renders L1 ramps with CRDS
+references and the CRDS ePSF, and romancal 1.2.0's exposure pipeline
+calibrates them, with `tweakreg` and `source_catalog` skipped. Every
+detector image has its own fixed seed, a source that varies is rendered
+at its flux in each exposure, and a truth table sits beside every image.
+A run's files are in the scratch bucket under the tool's own prefix, and
+its L2 prefix is the run's `intake.source_root`.
+
+The first set is a smoke: one field at RA 270, Dec +66, WFI01 and WFI07
+in F158, three epochs five days apart from 2027-01-01, 66.41 s each, with
+Gaia DR3's stars, random stars and galaxies to 26 mag, and 600 variable
+sources between 18 and 24 mag. It was rendered under CRDS context
+`roman_0105.pmap`.
+
+| Quirk | Disposition |
+|---|---|
+| The files have the SOC's stem grammar and `meta` tree, `meta.photometry` included | no reader of its own: `soc-l2`, unchanged |
+| Each file's own program is between 90000 and 99999, a range no flight program or SOC simulation uses, and its `meta.program.title` begins `SIMULATED by rapid-sims` | the overlay: `program_id = -5`, `surveys`' `RAPID sims`, one id for every run of the tool; a run is told from another by its dataset |
+| The tool places Gaia DR3's stars where their proper motions carry them at the run's date | the overlay: `gaia_proper_motion = true`; the intake's Gaia-offset metric then reads −0.008 / +0.053 px on 119 stars |
+| `tweakreg` is skipped when the files are made, so the WCS is the simulation's own | recorded; intake reads no calibration step, the Gaia offset is its check of the WCS, and there is no `crpix_shift` |
+| The file names its ePSF, `roman_wfi_epsf_0364` for WFI01 in F158 | the reference store held it already; the PSF stage read it by name |
+| No data-quality mask has been measured on these files | the base's `dq_mask_bits = 0` stands; this dataset's next measurement |
+
+One file has been read, `r9000101001001001001_0001_wfi01_f158`: its
+catalog import, PSF and intake jobs each published on the first attempt
+(run 29, 2027-01-01), with a zero point of 25.749 and a limiting
+magnitude of 25.30. Nothing after intake has been run on this dataset:
+no reference, difference or packet.
