@@ -459,7 +459,9 @@ Its order:
    the binding it replaces, so its measured PSF binds with it
    ({ref}`ruling <decision-reference-psf-stored>`).
    With a reference bound set, the rules change as described under
-   [The reference bound](#the-reference-bound).
+   [The reference bound](#the-reference-bound), and under
+   `[reference.generations] rule = "doubling"` as described under
+   [References in generations](#references-in-generations).
 4. **difference**: one job per official L2 row whose field has an
    official reference and whose key has no official difference and no
    difference job of the run pending or failed. With a bound, only rows
@@ -610,6 +612,48 @@ job that coadds its frames and measures its coverage map below
 reason ([reference](reference), What it runs), as any failed job: the
 pass reports it under `failed`, its field's key counts as taken until a
 person reruns it, and the loop exits 1 for it.
+
+## References in generations
+
+`[reference.generations] rule` says when a tile's reference is built and
+what each image is differenced against. Under `"once"`, the base's
+value, a tile and filter has one reference, never rebuilt, and every
+image is differenced against it, as the steps above describe. Under
+`"doubling"` the reference is rebuilt as passes accumulate, and an image
+is searched only against passes that ended before its own began
+({ref}`ruling <decision-reference-generations>`). A pass here is a
+program's execution plan and pass number, read from the file name.
+
+**The reference.** On each tile and filter the passes are put in the
+order they ended. Generation n, for n = 1, 2, 4, 8 and so on, is built
+from frames of the first n passes, chosen by coverage as above. It is
+due once the n-th pass has been quiet for 12 hours, and only while no
+intake of the run is pending. Generations are built one at a time,
+lowest first, and each replaces the last as the tile's official
+reference. One whose estimated coverage is too low is passed over.
+
+**The search.** An image is differenced against generation n, where n is
+the largest power of two not above the number of the tile's passes that
+ended at least 12 hours before the image's own pass began. Alerts are
+made from this difference alone. An image with no such pass, or whose
+generation is short of coverage, is not searched and gets no packet set.
+The pass counts it under `images`, with the reason.
+
+**The history.** Once a tile has no generation left to build, each image
+already searched, or not to be searched, whose official difference is
+against another reference is differenced again against the newest one.
+This history difference becomes the image's official one, which later
+alerts read for their light curves and forced photometry. No alert is
+made from it. An image whose search failed gets none.
+
+Under `"doubling"` a pass submits searches and packets before references
+and history, so a new image does not wait behind a rebuild. The rule
+needs `selection_type = "coverage"`, and a run that also sets
+`before_mjd` is refused.
+
+A label's injected side builds the generations its delivered side built,
+from the same frames, and searches each image against the generation its
+delivered twin is searched against.
 
 ## No chain (2026-10-24)
 
