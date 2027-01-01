@@ -4,7 +4,7 @@ import os
 
 project = "RAPID"
 author = "RAPID team"
-copyright = "2026, California Institute of Technology"
+copyright = "2026-2027, California Institute of Technology"
 language = "en"
 
 extensions = [
