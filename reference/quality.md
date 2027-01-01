@@ -188,7 +188,8 @@ them from the reference mosaic's catalog, the registration offset are the
 core: no pixel masked in the science image or uncovered in the reference
 within the core radius, 2.5 px, of the star's measured centroid. A star
 with one is passed over and the next one down is asked, among the 2,000
-brightest. On flight a saturated core is masked, so a saturated star has one.
+brightest. On flight a saturated core is masked, so a saturated star has one
+unless its centroid falls clear of the mask.
 
 ## The quality gate
 
