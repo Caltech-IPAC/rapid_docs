@@ -724,22 +724,24 @@ stage reads only files in the inputs bucket, the run's public source
 root and the reference store, and writes only under the scratch bucket's
 root.
 
-### Spot, a probe
+### Spot, for bulk work
 
-Spot is a probe, never production
-({ref}`ruling <decision-spot-probe>`). A run whose `[batch.spot]` table
+Bulk work runs on Spot and the rest on demand
+({ref}`ruling <decision-spot-bulk>`). A run whose `[batch.spot]` table
 names a Spot queue (`queue`, `backlog`, `hedge_factor`; the table is
 absent by default, so every job runs on demand) is run under four
-rules:
+rules. The products duty of regular operations has a table of its own,
+which it applies to every label whose run has none.
 
 1. a stage's submission goes to the Spot queue while more than
-   `backlog` of that stage's jobs remain to submit in the pass, and
-   otherwise to the prompt queue the loop's `--job-queue` names, so a
-   stage's last wave runs on demand;
+   `backlog` of that stage's jobs remain to submit, those the pass puts
+   off for want of room included, and otherwise to the prompt queue, so
+   a stage's last wave runs on demand;
 2. a Spot submission has one attempt: it overrides the job
    definition's retry strategy;
-3. a Spot job that ends unpublished, for any reason, is the job's one
-   rerun, on the prompt queue, so nothing is retried on Spot;
+3. a Spot job that ends unpublished is rerun once, on the prompt queue,
+   whatever the reason, so nothing is retried on Spot; only a refusal for
+   coverage is left as it is, because the rerun would meet it again;
 4. a Spot job still running past `hedge_factor` times its stage's
    median `container_seconds` is terminated and rerun on the prompt
    queue.
@@ -1932,7 +1934,7 @@ Every 0.5 mag bin is in the runbook as run at
   8's 95; the gate held seven of the 51 sets.
 
 **Spot, the first data points**
-({ref}`ruling <decision-spot-probe>`). On one pointing (14 jobs, 7 on
+({ref}`the probe <decision-spot-probe>`). On one pointing (14 jobs, 7 on
 Spot) there was no reclaim and no hedge, and Spot cost wall time: its
 differences started 168 to 292 s after submission against 11 s on a
 warm on-demand host. At footprint scale, the injected SCA 8 footprint
