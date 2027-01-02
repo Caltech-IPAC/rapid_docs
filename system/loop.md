@@ -516,7 +516,7 @@ is begun once as many have failed as are made at a time, and the first
 error then ends the pass. With `--job-queue` the submissions go to that
 queue; a run whose `[batch.spot]` names a Spot queue sends each stage's
 backlog there under the four rules of
-[Spot, a probe](foundation) and reports `queues` and `attempts`.
+[Spot, for bulk work](foundation) and reports `queues` and `attempts`.
 
 There are no field chains and no admission order
 ({ref}`ruling <decision-association-in-difference>`): every epoch with a
