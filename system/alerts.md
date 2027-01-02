@@ -1,6 +1,6 @@
 # The alerts stage and the alert packet
 
-**Status: retired** (the stage); the alert packet section is current, read from the registry on 2026-12-18
+**Status: retired** (the stage); the alert packet section is current, read from the registry on 2027-01-02
 
 The module this page describes was retired from the `rebuild` branch with
 the run model. The [foundation](foundation) page states what replaced it;
@@ -8,14 +8,14 @@ this page stays as the record of the port until the replacement's own page
 supersedes it. Its first section, the alert packet, describes what the
 `packet` stage that replaced it writes today.
 
-## The alert packet, schema 00.12
+## The alert packet, schema 00.13
 
-Each alert is one Avro record of the schema `rapid.v00_12`, version
-`00.12`. The schema files are
-`rapid_alert_packet/schema/00/12/rapid.v00_12.<record>.avsc` in the
-pipeline repository, nine records in all, and they are written from one
+Each alert is one Avro record of the schema `rapid.v00_13`, version
+`00.13`. The schema files are
+`rapid_alert_packet/schema/00/13/rapid.v00_13.<record>.avsc` in the
+pipeline repository, ten records in all, and they are written from one
 source, `rapidpipe/science/alerts/param_registry.py`. The tables below
-are generated from that registry as of 2026-12-18 (the descriptions
+are generated from that registry as of 2027-01-02 (the descriptions
 shortened from Ben's review of 00.08), where `gen_schema --check` finds
 the files and the registry identical. 00.09, which changed only the
 three cutout fields from 00.08 in type
@@ -31,7 +31,14 @@ reference images, PSF and aperture, with their flags, and makes `apFlux`
 a forced, aperture-corrected flux on the difference image, null in
 `prvDiaSources`
 ({ref}`ruling <decision-trigger-forced-photometry>`); 00.11's files stay
-as they are. Each
+as they are. 00.13 adds two fields and the record `reliabilityScore`:
+`injectionVersion` on the alert, which says whether synthetic sources
+were added to the image, and `reliabilityScores` on `diaSource`, the list
+of every real/bogus score made of the trigger
+({ref}`ruling <decision-injection-and-scores>`); 00.12's files stay as
+they are. A `rapid_alert_packet` that holds only 00.12 refuses a 00.13
+message with an error that names the version, so a reader of the stream
+upgrades the package before the first one is sent. Each
 field's meaning is the schema's own `doc` string, with its unit in
 square brackets; the detail a short doc string leaves out is in the list
 below and in comments beside each declaration in the registry.
@@ -200,6 +207,22 @@ Where the code says more than the doc string, or says something else:
   ranks it by SExtractor's 3 pixel aperture S/N (`xsources.fluxap1`),
   stored before the packet measures anything. RAPID's bright-footprint bit, `1 << 14`,
   is never set on these sources.
+- `reliabilityScores` lists, on the trigger, every score that exists of
+  it. The official score comes first when there is one: its `scorer` is
+  `RuBR-AT`, and its version, score and threshold are those of
+  `reliabilityVersion`, `reliability` and `reliabilityThreshold`, which
+  are unchanged. The scorers the run names in `[difference] scorers`
+  follow, by name and then version, with the scores stored in the table
+  `xsource_scores`; a scorer without a threshold has it null. None is
+  named as shipped, so the list then has the official score alone. It is
+  null on a trigger with no score at all, and on every `prvDiaSources`
+  entry, whose `reliability` is filled as before.
+- `injectionVersion` is the run's `datasets.injected`. RAPID processes
+  some images a second time with synthetic sources added, to measure
+  what it finds; the field is the version of the catalogue they came
+  from, and null for an image as delivered. It marks the image, so it
+  does not say which source is synthetic. Packets made from an injected
+  dataset are sent to no topic.
 - `psfCfit` is the fit's `cfit` value; the code gives it no meaning
   beyond the doc string's "PSF-fit chi parameter".
 - A `diaForcedSource`'s `psfFitFlags` is the forced fits' photutils mask,
@@ -224,6 +247,7 @@ Top-level alert record.
 | `schemaVersion` | string | yes | Version of the alert schema used to serialize this packet |
 | `pipelineVersion` | string | yes | Commit of the RAPID pipeline that produced this alert |
 | `timeProcessedMjd` | double | yes | Time the alert was assembled (UTC scale) [MJD] |
+| `injectionVersion` | string, nullable | yes | Version of the catalogue of synthetic sources added to the science image before processing (null=none added, the image is as delivered) |
 | `diaSourceId` | long | yes | Identifier of the triggering diaSource |
 | `diaSource` | diaSource | yes | Triggering source detection |
 | `prvDiaSources` | array of diaSource | yes | Previous detections of the same object |
@@ -240,6 +264,17 @@ Top-level alert record.
 | `cutoutReference` | bytes, nullable | yes | FITS cutout of reference image: HDU 1, RICE tile-compressed, lossy; pixel unit is its BUNIT |
 
 Declared but not in the schema: `observationReason`, `targetName`.
+
+### The `reliabilityScore` record
+
+One real/bogus score of a source.
+
+| Field | Type | Filled | Meaning |
+|---|---|---|---|
+| `scorer` | string | yes | Name of the real/bogus scorer |
+| `version` | string | yes | Version of the scorer's model |
+| `score` | float | yes | The scorer's score of the source (0=bogus, 1=real) |
+| `threshold` | float, nullable | yes | Score at or above which a classification is real (null=the scorer has none) |
 
 ### The `diaSource` record
 
@@ -297,6 +332,7 @@ Individual source detection on a difference image.
 | `reliability` | float, nullable | yes | Real/bogus score (0=bogus, 1=real, null=unscored) |
 | `reliabilityThreshold` | float, nullable | yes | Score at or above which a classification is real |
 | `reliabilityVersion` | string, nullable | yes | Identifier of the real/bogus model that produced the score |
+| `reliabilityScores` | array of reliabilityScore, nullable | on the trigger only | Every real/bogus score of the source, the one in reliability first (null=unscored, or a previous detection) |
 | `ixx` | float, nullable | yes | Windowed second moment along the detector's x axis [pixel^2] |
 | `iyy` | float, nullable | yes | Windowed second moment along the detector's y axis [pixel^2] |
 | `ixy` | float, nullable | yes | Windowed cross moment in the detector's x and y [pixel^2] |
