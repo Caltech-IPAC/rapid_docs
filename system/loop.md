@@ -503,9 +503,17 @@ night): a job no longer reads the parameter store as it starts, and 125
 is what every large run since 2026-12-09 was given by hand (the two
 Kepler sets of 14,073 files and the three Rally sets), half of a pass's
 250 submissions, so the later stages keep the other half. Neither number
-is measured against what now limits a pass, the loop submitting one job
-at a time; both are to be re-derived from the next large run's log of
-pass seconds against submissions. With `--job-queue` the submissions go to that
+is measured against what limits a pass, how fast it submits; both are to
+be re-derived from a large run. A pass makes the run's `[batch]
+submissions_at_once` of its submissions at a time, 1 as shipped, each on a
+database connection no other uses, and its jobs are listed in the plan's
+order all the same. One after another an intake takes about 0.08 s to
+submit and any other job 0.13 to 0.16 s (the products duty's passes of
+2026-12-31 to 2027-01-02), and Batch takes 50 submissions a second from an
+account, so more than 8 at a time gains nothing. A submission that fails
+fails its own job: with several at a time the others are still made, none
+is begun once as many have failed as are made at a time, and the first
+error then ends the pass. With `--job-queue` the submissions go to that
 queue; a run whose `[batch.spot]` names a Spot queue sends each stage's
 backlog there under the four rules of
 [Spot, a probe](foundation) and reports `queues` and `attempts`.
