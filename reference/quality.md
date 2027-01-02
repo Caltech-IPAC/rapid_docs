@@ -83,7 +83,7 @@ its value `2**nn` and its comment the condition with the run's threshold.
 | 10 | 1024 | its 5σ limiting magnitude, from the background noise and the science PSF, is below `maglim_min` | 22.0 mag |
 | 11 | 2048 | SFFT's positive SExtractor catalog has fewer rows than `sfft_n_pos_sxcat_sources_min` | 1000 |
 | 12 | 4096 | the resampled reference's PSF could not be measured | |
-| 13 | 8192 | `usable_fraction` is below `usable_fraction_min` | 0.9 |
+| 13 | 8192 | `usable_fraction` is below `usable_fraction_min`, times `reference_covered_fraction` where the job recorded it | 0.9 |
 | 14 | 16384 | `registration_px` is above `registration_max_px` | 0.25 px |
 | 15 | 32768 | `n_xsources_snr_gt20` is above `snr_gt20_fraction_max` times `n_xsources_read_positive`, judged only when that catalog read at least `snr_gt20_min_read` rows | 0.32; 100 rows |
 | 16 | 65536 | \|`core_fraction`\| is above `core_fraction_max_abs` | 0.025 |

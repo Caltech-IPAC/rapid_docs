@@ -651,6 +651,27 @@ and history, so a new image does not wait behind a rebuild. The rule
 needs `selection_type = "coverage"`, and a run that also sets
 `before_mjd` is refused.
 
+**The replay.** With `replay_step_days` above 0 a run works its images in
+the order they were taken, as if each had just arrived. The pass plans
+only from the images taken before a clock, which it uses wherever it
+would use the time now. The clock stands at the end of a step, the steps
+being spans of that many days from the run's earliest image. It moves to
+the end of the next step that holds an image once nothing is left to
+plan, in work or still to be taken in, and it stops at the time now.
+Behind the time now a reference waits for the step's searches and
+packets. Each pass reports the clock, and how many images lie after it,
+under `replay`.
+
+**Two more settings**, both off in the base. With
+`history_needs_another_pass` an image gets a history difference only
+against a reference that holds a frame of a pass other than its own, so
+sky seen once gets none. With `[difference]
+reference_covered_fraction_min` above 0 the difference job measures the
+share of the frame its reference covers before it subtracts anything,
+and refuses the image below that floor. A refused search leaves its image
+not searched, with that reason, and the same difference is not tried
+again ({ref}`ruling <decision-gate-covered-part>`).
+
 A label's injected side builds the generations its delivered side built,
 from the same frames, and searches each image against the generation its
 delivered twin is searched against.
